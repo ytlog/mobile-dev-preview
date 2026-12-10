@@ -6,6 +6,14 @@ Mobile Dev Preview adds a phone preview to the DeepSeek Harness right sidebar. C
 
 ![Android screen annotated in the Harness sidebar in light mode, with the note and screenshot attached to the draft](assets/screenshots/demo-in-dsh-light.png)
 
+## Demo video
+
+The 36-second recording shows Android touch control, layout snapping, switching to iOS Simulator, and deleting linked annotations from the draft. Harness and both apps are in light mode. The video has Chinese and English captions.
+
+https://github.com/user-attachments/assets/6a552532-32af-4b9e-90c1-90df73f52325
+
+[Download the MP4](https://github.com/ytlog/mobile-dev-preview/blob/main/assets/demo/mobile-dev-preview-demo.mp4?raw=true)
+
 ## Install
 
 Use DeepSeek Harness `0.2.3-alpha.4` or a compatible `0.2.x` version, and Node.js `24.9+` to build the plugin from source.
@@ -78,6 +86,8 @@ The plugin identifies phones by serial number or UDID. It removes its own ADB fo
 ## Verification
 
 Run `npm test` to verify video packet parsing, coordinates and input, annotation synchronization, WDA requests, and access checks. The plugin has been tested with a physical Android device, Android Emulator, and iOS Simulator on macOS. End-to-end testing on Windows and physical iPhones is pending.
+
+The macOS simulator workflow covers Android text paste, Home, rotation and reconnection, switching between the two devices, iOS screenshot refresh, PNG export, and removal of linked annotations from the preview or draft.
 
 When testing a desktop setup, check portrait and landscape orientation, reconnection after unplugging, coexistence with other debugging tools, and quote and image attachment behavior. Choose an image-capable model in Harness when sending screenshots.
 

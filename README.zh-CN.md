@@ -6,6 +6,14 @@ Mobile Dev Preview 是 DeepSeek Harness 的右侧栏插件。连接手机或启�
 
 ![在浅色模式的 Harness 右侧栏标注 Android 路线卡片，输入框已收到截图和备注引用](assets/screenshots/demo-in-dsh-light.png)
 
+## 演示视频
+
+36 秒实录展示 Android 点按和滑动、布局吸附、切换到 iOS 模拟器框选，以及标注和草稿的双向删除。录制使用浅色模式，视频附中英文字幕。
+
+https://github.com/user-attachments/assets/6a552532-32af-4b9e-90c1-90df73f52325
+
+[下载 MP4](https://github.com/ytlog/mobile-dev-preview/blob/main/assets/demo/mobile-dev-preview-demo.mp4?raw=true)
+
 ## 安装
 
 使用 DeepSeek Harness `0.2.3-alpha.4` 或兼容的 `0.2.x` 版本。从源码打包需要 Node.js `24.9+`。
@@ -78,6 +86,8 @@ Windows 上可以把 scrcpy 服务端文件放在 `scrcpy.exe` 旁。macOS 上�
 ## 验证
 
 运行 `npm test` 可验证视频分包、触控坐标和输入、标注同步、WDA 请求及访问限制。已在 macOS 上验证 Android 真机、Android 模拟器和 iOS 模拟器。Windows 和 iPhone 真机流程尚待端到端验证。
+
+macOS 模拟器实测覆盖 Android 文字粘贴、主屏幕、横竖屏切换和重连，双设备切换、iOS 截图刷新、PNG 导出，以及从预览或草稿删除关联标注。
 
 在目标机上可检查横竖屏、拔插重连、与同一设备上的其他调试工具并行使用，以及引用和截图附件的行为。发送截图前，请在 Harness 中选择支持图像输入的模型。
 

@@ -13,6 +13,8 @@ export const style = `
 .mdp-surface[data-mode=mark]{max-height:56vh}
 .mdp-surface[data-mode=mark]{cursor:crosshair}.mdp-surface[data-mode=control]{cursor:pointer}.mdp-placeholder{color:#c0c8d8;font-size:12px;text-align:center}
 .mdp-annotation{display:flex;align-items:flex-start;gap:6px}.mdp-marker{font-size:12px;min-width:20px;text-align:center;color:#f16b54;padding-top:5px}
+.mdp-annotation-body{display:grid;gap:4px;flex:1;min-width:0}
+.mdp-layout-hint{font-size:12px;line-height:1.4;min-height:1.4em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.86}
 .mdp-shortcut{background:none;border:0;color:inherit;opacity:.8;border-radius:4px;padding:3px 6px;font:inherit;white-space:nowrap;cursor:pointer;-webkit-app-region:no-drag}
 .mdp-shortcut:hover{background:color-mix(in srgb,currentColor 10%,transparent);opacity:1}
 .mdp-shortcut:focus-visible{outline:2px solid #7188e9;outline-offset:2px}

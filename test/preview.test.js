@@ -6,6 +6,7 @@ import { androidInputPacket } from '../src/android.js'
 import { avcCodec } from '../src/client/video.js'
 import { pointOnFrame, unrotate } from '../src/client/geometry.js'
 import { hidUsage, inputQueue } from '../src/client/input.js'
+import { hitLayout, parentElement, similarPixels } from '../src/client/layout.js'
 import { createMobileHost, validateInput } from '../src/host.js'
 import { ByteReader, coreDevicePackets, hevcConfigurationAnnexB, hevcSampleAnnexB } from '../src/packets.js'
 import { startWda, wdaTargets } from '../src/wda.js'
@@ -44,6 +45,29 @@ test('touches outside the video are rejected and rotation is reversed', () => {
   assert.equal(pointOnFrame(100, 200, rect, 100, 200), null)
   assert.deepEqual(pointOnFrame(210, 200, rect, 100, 200), { x: 0.5, y: 0.5 })
   assert.deepEqual(unrotate({ x: 0.25, y: 0.8 }, 90), { x: 0.8, y: 0.75 })
+})
+
+test('layout snapping prefers closer then smaller elements and exposes their distinct parent', () => {
+  const container = { start: { x: 0.15, y: 0.15 }, end: { x: 0.8, y: 0.8 }, area: 0.4225, depth: 1 }
+  const wrapper = { start: { x: 0.25, y: 0.4 }, end: { x: 0.5, y: 0.49 },
+    area: 0.0225, parent: container, depth: 2 }
+  const button = { ...wrapper, parent: wrapper, depth: 3 }
+  const nodes = [container, wrapper, button]
+  const radius = { x: 0.02, y: 0.015 }
+  assert.equal(hitLayout(nodes, { x: 0.41, y: 0.44 }, radius), button)
+  assert.equal(parentElement(button), container)
+  assert.equal(hitLayout(nodes, { x: 0.41, y: 0.5 }, radius), container)
+  assert.equal(hitLayout([button], { x: 0.41, y: 0.5 }, radius), button)
+  assert.equal(hitLayout(nodes, { x: 0.02, y: 0.1 }, radius), null)
+})
+
+test('minor encoding differences match but a different page cannot reuse the layout', () => {
+  const frozen = new Uint8Array(400).fill(16)
+  const same = new Uint8Array(400).fill(21)
+  const different = same.slice()
+  different.fill(110, 0, 80)
+  assert.equal(similarPixels(frozen, same), true)
+  assert.equal(similarPixels(frozen, different), false)
 })
 
 test('scrcpy touch and UTF-8 packets use the expected wire fields', () => {

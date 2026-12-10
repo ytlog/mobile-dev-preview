@@ -113,6 +113,35 @@ export function androidInputPacket(input) {
   throw new Error('该按键不受支持。')
 }
 
+async function captureLayout(run, signal) {
+  let output
+  try {
+    const { stdout } = await run(['exec-out', 'uiautomator', 'dump', '/dev/tty'], {
+      signal, timeout: 12000, maxBuffer: 8 * 1024 * 1024,
+    })
+    output = stdout
+  } catch {
+    signal.throwIfAborted()
+    throw new Error('读取 Android 布局超时或失败。')
+  }
+  const start = output.indexOf('<hierarchy')
+  const end = output.lastIndexOf('</hierarchy>')
+  if (start < 0 || end < start) throw new Error('当前页面未提供可读取的系统布局。')
+  const xml = output.slice(start, end + '</hierarchy>'.length)
+
+  // Layout bounds are screen pixels. The root view can omit system bars.
+  const { stdout: picture } = await run(['exec-out', 'screencap', '-p'], {
+    signal, encoding: 'buffer', maxBuffer: 32 * 1024 * 1024,
+  }).catch(() => {
+    signal.throwIfAborted()
+    throw new Error('无法取得用于核对布局的 Android 画面。')
+  })
+  if (picture.length < 24 || picture.readBigUInt64BE(0) !== 0x89504e470d0a1a0an) {
+    throw new Error('Android 未返回可用于核对布局的 PNG。')
+  }
+  return { xml, picture: picture.toString('base64') }
+}
+
 export async function startAndroid(device, config, signal) {
   const adb = adbPath(config)
   if (!adb) throw new Error('找不到 Android SDK 的 adb。')
@@ -163,6 +192,7 @@ export async function startAndroid(device, config, signal) {
       mode: 'scrcpy',
       video,
       ended: processHandle.stopped,
+      layout: requestSignal => captureLayout(run, requestSignal),
       input(input) {
         if (control.destroyed) throw new Error('设备触控连接已关闭。')
         return new Promise((resolve, reject) => {

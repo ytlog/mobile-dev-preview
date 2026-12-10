@@ -20,7 +20,7 @@ export function unrotate(point, rotation) {
   }
 }
 
-export function drawMarkers(canvas, frame, annotations) {
+export function drawMarkers(canvas, frame, annotations, outline = {}) {
   const context = canvas.getContext('2d')
   const { width, height } = frame
   if (canvas.width !== width) canvas.width = width
@@ -28,6 +28,23 @@ export function drawMarkers(canvas, frame, annotations) {
   context.drawImage(frame, 0, 0)
   const unit = Math.max(2, Math.min(width, height) / 160)
   context.save()
+  const outlineElement = node => {
+    const left = node.start.x * width
+    const top = node.start.y * height
+    const w = (node.end.x - node.start.x) * width
+    const h = (node.end.y - node.start.y) * height
+    context.strokeRect(left, top, w, h)
+    if (node === outline.highlight) context.fillRect(left, top, w, h)
+  }
+  context.lineWidth = unit / 2
+  context.strokeStyle = '#6bc9ff80'
+  outline.nodes?.forEach(outlineElement)
+  if (outline.highlight) {
+    context.fillStyle = '#4cb8ff2b'
+    context.strokeStyle = '#83dcff'
+    context.lineWidth = unit * 1.15
+    outlineElement(outline.highlight)
+  }
   context.lineWidth = unit
   context.font = 'bold ' + (unit * 3.6) + 'px sans-serif'
   context.textAlign = 'center'

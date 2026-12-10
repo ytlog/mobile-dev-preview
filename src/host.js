@@ -181,7 +181,7 @@ export function createMobileHost(config = {}) {
         const options = await body(request)
         const session = await start(peer.id, options.deviceId, options.snapshot === true, response)
         return json(response, 201, { id: session.id, mode: session.connection.mode,
-          h264Fallback: session.connection.hasH264Fallback === true })
+          h264Fallback: session.connection.hasH264Fallback === true, layout: !!session.connection.layout })
       }
       const session = resource === 'sessions' && sessions.get(id)
       if (!session || session.peerId !== peer.id || parts.length > 3) {
@@ -208,6 +208,23 @@ export function createMobileHost(config = {}) {
         const picture = await connection.screenshot(session.abort.signal)
         response.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' })
         return response.end(picture)
+      }
+      if (action === 'layout' && method === 'GET' && connection.layout) {
+        if (session.layoutPending) return json(response, 409, { error: '正在读取设备布局。' })
+        const canceled = new AbortController()
+        const cancel = () => canceled.abort()
+        response.once('close', cancel)
+        session.layoutPending = true
+        try {
+          const signal = AbortSignal.any([session.abort.signal, canceled.signal])
+          const capture = await connection.layout(signal)
+          if (response.destroyed) return
+          if (signal.aborted) return json(response, 409, { error: '布局读取已取消。' })
+          return json(response, 200, capture)
+        } finally {
+          session.layoutPending = false
+          response.off('close', cancel)
+        }
       }
       if (action === 'input' && method === 'POST' && connection.input) {
         const value = validateInput(await body(request))

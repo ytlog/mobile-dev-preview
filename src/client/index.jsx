@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { drawMarkers, pointOnFrame, unrotate } from './geometry.js'
 import { hidUsage, inputQueue } from './input.js'
+import { androidLayout, hitLayout, layoutTitle, matchesFrozenFrame, parentElement } from './layout.js'
 import { style } from './style.js'
 import { monitorVideo } from './video.js'
 
@@ -43,7 +44,8 @@ function Button({ primary, children, type = 'button', ...props }) {
 function annotationText(device, annotations) {
   const heading = '设备 UI 调试 · ' + device.name + (device.version ? ' · iOS ' + device.version : '')
   return heading + '\n' + (annotations.length
-    ? annotations.map((mark, i) => (i + 1) + '. ' + mark.note.trim()).join('\n')
+    ? annotations.map((mark, i) => (i + 1) + '. ' + mark.note.trim() + (mark.element
+      ? '\n   元素 ' + [mark.element.type, mark.element.identifier].filter(Boolean).join(' · ') : '')).join('\n')
     : '请查看这张设备截图。')
 }
 
@@ -83,6 +85,10 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
   const [error, setError] = useState('')
   const [marks, setMarks] = useState([])
   const [text, setText] = useState('')
+  const [layout, setLayout] = useState([])
+  const [layoutStatus, setLayoutStatus] = useState('')
+  const [hovered, setHovered] = useState(null)
+  const [showGrid, setShowGrid] = useState(false)
   const canvas = useRef(null)
   const operation = useRef(null)
   const frozen = useRef(null)
@@ -94,6 +100,7 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
   const pointer = useRef(null)
   const keys = useRef(new Map())
   const tentative = useRef(null)
+  const layoutCapture = useRef(null)
 
   async function refresh(signal) {
     try {
@@ -119,6 +126,7 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     operation.current = null
     previous?.abort.abort()
     previous?.queue?.close()
+    layoutCapture.current?.abort()
     void remove(previous?.info)
   }, [])
 
@@ -141,6 +149,10 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     releaseInput()
     operation.current = null
     previous?.queue?.close()
+    if (layoutCapture.current) {
+      layoutCapture.current.abort()
+      setLayoutStatus('')
+    }
     setConnected(null)
     if (!draftActive.current) setReady(false)
     if (!previous?.info) previous?.abort.abort()
@@ -243,6 +255,37 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     }
   }
 
+  async function readLayout(info, frame) {
+    const abort = new AbortController()
+    layoutCapture.current?.abort()
+    layoutCapture.current = abort
+    setLayoutStatus('正在读取页面布局，可以直接拖框。')
+    try {
+      const { xml, picture } = await json('/sessions/' + info.id + '/layout', { signal: abort.signal })
+      if (abort.signal.aborted) return
+      const binary = atob(picture)
+      const bytes = new Uint8Array(binary.length)
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+      try {
+        if (frozen.current !== frame || abort.signal.aborted) return
+        if (!matchesFrozenFrame(frame, bitmap)) {
+          setLayoutStatus('读取时画面有变化。可手动框选，或返回预览后再冻结一次。')
+          return
+        }
+        const nodes = androidLayout(xml, bitmap.width, bitmap.height)
+        setLayout(nodes)
+        setLayoutStatus(nodes.length ? '' : '当前页面没有可吸附的元素，可手动框选。')
+      } finally { bitmap.close() }
+    } catch (failure) {
+      if (!abort.signal.aborted && frozen.current === frame) {
+        setLayoutStatus(failure.message + ' 可以手动框选。')
+      }
+    } finally {
+      if (layoutCapture.current === abort) layoutCapture.current = null
+    }
+  }
+
   function freeze() {
     if (!ready || !canvas.current || !connected) return
     releaseInput()
@@ -260,17 +303,25 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     liveDuringMark.current = live
     draftDevice.current = connected.device
     setMarks([])
+    setLayout([])
+    setHovered(null)
+    setLayoutStatus('')
     setMode('mark')
     notice('画面已冻结。点击或拖框添加注释。')
+    if (connected.layout) void readLayout(connected, image)
   }
 
   function showLive() {
+    layoutCapture.current?.abort()
     draftActive.current = false
     tentative.current = null
     frozen.current = null
     const live = liveDuringMark.current
     liveDuringMark.current = null
     setMarks([])
+    setLayout([])
+    setHovered(null)
+    setLayoutStatus('')
     setMode('preview')
     setReady(!!connected && !!live)
     if (connected && live && canvas.current) drawMarkers(canvas.current, live, [])
@@ -288,6 +339,23 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     return { kind: 'pointer', phase, ...raw, width: geometry.current.width, height: geometry.current.height }
   }
 
+  function snapAt(event, point) {
+    if (!point || !layout.length || event.shiftKey) return null
+    const target = canvas.current
+    const rect = target.getBoundingClientRect()
+    const scale = Math.min(rect.width / target.width, rect.height / target.height)
+    const element = hitLayout(layout, point, { x: 5 / (target.width * scale), y: 5 / (target.height * scale) })
+    return event.altKey ? parentElement(element) : element
+  }
+
+  function drawFrozen() {
+    const mark = tentative.current
+    drawMarkers(canvas.current, frozen.current, mark?.dragging ? [...marks, mark] : marks, {
+      nodes: showGrid ? layout : undefined,
+      highlight: hovered,
+    })
+  }
+
   function down(event) {
     if (!ready || event.button !== 0 || (mode !== 'control' && mode !== 'mark')) return
     if (mode === 'control' && !geometry.current.valid) return
@@ -297,8 +365,10 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     event.currentTarget.focus()
     event.currentTarget.setPointerCapture(event.pointerId)
     if (mode === 'mark') {
-      tentative.current = { id: event.pointerId, start: point, end: point, note: '' }
-      drawMarkers(canvas.current, frozen.current, [...marks, tentative.current])
+      const element = snapAt(event, point)
+      setHovered(element)
+      tentative.current = { id: event.pointerId, start: point, end: point,
+        x: event.clientX, y: event.clientY, dragging: false, element }
     } else if (!pointer.current) {
       const input = touch(point, 'down')
       pointer.current = { id: event.pointerId, input }
@@ -309,9 +379,18 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
   function move(event) {
     const point = currentPoint(event, true)
     if (!point) return
-    if (mode === 'mark' && tentative.current?.id === event.pointerId) {
-      tentative.current.end = point
-      drawMarkers(canvas.current, frozen.current, [...marks, tentative.current])
+    if (mode === 'mark') {
+      const mark = tentative.current
+      if (mark?.id === event.pointerId) {
+        mark.dragging ||= Math.hypot(event.clientX - mark.x, event.clientY - mark.y) >= 5
+        if (mark.dragging) {
+          mark.end = point
+          setHovered(null)
+          drawFrozen()
+        }
+      } else {
+        setHovered(snapAt(event, currentPoint(event)))
+      }
     } else if (mode === 'control' && pointer.current?.id === event.pointerId) {
       const input = touch(point, 'move')
       pointer.current.input = input
@@ -323,10 +402,15 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     if (mode === 'mark' && tentative.current?.id === event.pointerId) {
       const mark = tentative.current
       tentative.current = null
-      if (cancelled) drawMarkers(canvas.current, frozen.current, marks)
-      else {
-        mark.end = currentPoint(event, true) || mark.end
-        setMarks([...marks, mark])
+      if (cancelled) {
+        drawFrozen()
+      } else {
+        const end = currentPoint(event, true) || mark.end
+        const dragging = mark.dragging || Math.hypot(event.clientX - mark.x, event.clientY - mark.y) >= 5
+        const element = dragging ? null : mark.element
+        const start = element?.start || mark.start
+        setMarks([...marks, { start, end: element?.end || (dragging ? end : start), note: '',
+          element: element ? { type: element.type, identifier: element.identifier } : undefined }])
       }
     } else if (pointer.current?.id === event.pointerId) {
       const point = cancelled ? null : currentPoint(event, true)
@@ -336,8 +420,8 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
   }
 
   useEffect(() => {
-    if (draftActive.current && canvas.current && frozen.current) drawMarkers(canvas.current, frozen.current, marks)
-  }, [marks, mode])
+    if (draftActive.current && canvas.current && frozen.current) drawFrozen()
+  }, [marks, mode, layout, hovered, showGrid])
 
   useEffect(() => {
     if (!tab.visible || connected?.mode !== 'wda' || mode === 'mark') return
@@ -438,11 +522,18 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
       </>}
       {!connected && mode !== 'mark' && selected?.platform === 'ios' && inventory.tools.goIos &&
         <Button onClick={() => connect(selected, true)} disabled={busy}>仅截图</Button>}
+      {mode === 'mark' && !!layout.length &&
+        <Button aria-pressed={showGrid} onClick={() => setShowGrid(!showGrid)}>布局网格</Button>}
     </div>
+    {mode === 'mark' && layoutStatus && <div className="mdp-status" role="status">{layoutStatus}</div>}
+    {mode === 'mark' && !!layout.length && <div className="mdp-layout-hint" title={layoutTitle(hovered)}>
+      {hovered ? layoutTitle(hovered) : '点击吸附 · Alt/Option 选父级 · 拖动自由框选'}
+    </div>}
     <div className="mdp-stage">
       {!ready && <span className="mdp-placeholder">{busy || connected ? '等待设备画面…' : '连接设备后显示画面'}</span>}
       <canvas ref={canvas} className="mdp-surface" data-mode={mode} style={{ display: ready ? 'block' : 'none' }}
         tabIndex={0} aria-label="手机画面" onPointerDown={down} onPointerMove={move}
+        onPointerLeave={() => { if (mode === 'mark') setHovered(null) }}
         onPointerUp={event => up(event)} onPointerCancel={event => up(event, true)}
         onLostPointerCapture={event => up(event, true)} onKeyDown={event => keyboard(event, true)}
         onKeyUp={event => keyboard(event, false)} onBlur={releaseInput} />
@@ -461,8 +552,11 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     {mode === 'mark' && <>
       {marks.map((mark, index) => <div className="mdp-annotation" key={index}>
         <span className="mdp-marker">{index + 1}</span>
-        <textarea className="mdp-note" aria-label={'标注 ' + (index + 1)} placeholder="描述现象或预期效果"
-          value={mark.note} onChange={event => setMarks(marks.map((item, i) => i === index ? { ...item, note: event.target.value } : item))}/>
+        <div className="mdp-annotation-body">
+          {mark.element && <div className="mdp-layout-hint" title={layoutTitle(mark.element)}>{layoutTitle(mark.element)}</div>}
+          <textarea className="mdp-note" aria-label={'标注 ' + (index + 1)} placeholder="描述现象或预期效果"
+            value={mark.note} onChange={event => setMarks(marks.map((item, i) => i === index ? { ...item, note: event.target.value } : item))}/>
+        </div>
         <Button aria-label={'删除标注 ' + (index + 1)} onClick={() => setMarks(marks.filter((_, i) => i !== index))}>删除</Button>
       </div>)}
       <div className="mdp-row">

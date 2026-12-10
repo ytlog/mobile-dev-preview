@@ -1,0 +1,24 @@
+{
+  "name": "dsh-mobile-dev-preview",
+  "version": "0.1.0",
+  "description": "Preview and control mobile devices and attach marked frames to a DeepSeek Harness conversation",
+  "type": "module",
+  "main": "./src/host.js",
+  "exports": { ".": "./src/host.js", "./client": "./dist/client.js" },
+  "files": ["src", "dist/client.js", "cordis.patch.yml", "README.md"],
+  "engines": { "node": ">=24.9", "dsh": ">=0.2.3-alpha.4 <0.3.0-0" },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "external": ["react"],
+      "inject": ["@deepseek-ai/dsh-client-ui-sidebar-right", "@deepseek-ai/dsh-client-ui-conversation"]
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test",
+    "prepack": "npm run build"
+  },
+  "devDependencies": { "esbuild": "^0.27.0" }
+}

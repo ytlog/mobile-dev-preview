@@ -1,0 +1,486 @@
+import React, { useEffect, useRef, useState } from 'react'
+import { drawMarkers, pointOnFrame, unrotate } from './geometry.js'
+import { hidUsage, inputQueue } from './input.js'
+import { style } from './style.js'
+import { monitorVideo } from './video.js'
+
+const PACKAGE = 'dsh-mobile-dev-preview'
+const KIND = 'mobile-dev-preview'
+const API = '/api/mobile-dev-preview'
+export const name = KIND
+export const inject = ['slots', 'sidebarRight', 'sidebarRightTabs', 'conversation']
+
+async function request(path, options = {}) {
+  const headers = { 'x-dsh-mobile-preview': '1' }
+  if (options.body !== undefined) headers['content-type'] = 'application/json'
+  return fetch(API + path, { ...options, headers })
+}
+
+async function json(path, options) {
+  const response = await request(path, options)
+  const result = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(result.error || '设备服务返回 ' + response.status)
+  return result
+}
+
+const post = (path, data, options) => json(path, { method: 'POST', body: JSON.stringify(data), ...options })
+const remove = (info) => info && json('/sessions/' + info.id, { method: 'DELETE' }).catch(() => {})
+const canvasBlob = canvas => new Promise((resolve, reject) =>
+  canvas.toBlob(value => value ? resolve(value) : reject(new Error('无法导出画面。')), 'image/png'))
+
+function Button({ primary, children, type = 'button', ...props }) {
+  return <button type={type} className={'mdp-button' + (primary ? ' mdp-primary' : '')} {...props}>{children}</button>
+}
+
+function annotationText(device, annotations) {
+  const heading = '设备 UI 调试 · ' + device.name + (device.version ? ' · iOS ' + device.version : '')
+  return heading + '\n' + (annotations.length
+    ? annotations.map((mark, i) => (i + 1) + '. ' + mark.note.trim()).join('\n')
+    : '请查看这张设备截图。')
+}
+
+function addDraft(ctx, actions, sessionId, blob, text) {
+  const conversation = ctx.conversation
+  if (!actions || typeof conversation.createDrafts !== 'function' ||
+      typeof conversation.releaseDraftAttachments !== 'function') {
+    throw new Error('当前输入框不可用。请返回聊天视图，或导出截图和复制注释。')
+  }
+  const file = new File([blob], 'mobile-preview-' + Date.now() + '.png', { type: 'image/png' })
+  const drafts = conversation.createDrafts(sessionId, [file], false)
+  const ids = drafts.map(draft => draft.id)
+  if (!actions.addAttachments(ids)) {
+    conversation.releaseDraftAttachments(drafts)
+    throw new Error('对话草稿正在提交。标注已保留，可以稍后重试。')
+  }
+  try {
+    const insertion = actions.captureInsertion()
+    const inserted = actions.insertText('\n' + text + '\n',
+      { ...insertion, start: insertion.end, end: insertion.end })
+    if (!inserted) throw new Error('对话草稿已变化。标注已保留，可以稍后重试。')
+  } catch (error) {
+    for (const id of ids) actions.removeAttachment(id)
+    throw error
+  }
+}
+
+function Panel({ sessionId, useTabInfo, ctx, editors }) {
+  const { tab } = useTabInfo()
+  const [inventory, setInventory] = useState({ devices: [], errors: [], tools: {} })
+  const [choice, setChoice] = useState('')
+  const [connected, setConnected] = useState(null)
+  const [mode, setMode] = useState('preview')
+  const [ready, setReady] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState('')
+  const [error, setError] = useState('')
+  const [marks, setMarks] = useState([])
+  const [text, setText] = useState('')
+  const canvas = useRef(null)
+  const operation = useRef(null)
+  const frozen = useRef(null)
+  const liveDuringMark = useRef(null)
+  const draftDevice = useRef(null)
+  const draftActive = useRef(false)
+  const geometry = useRef({ rotation: 0 })
+  const format = useRef({})
+  const pointer = useRef(null)
+  const keys = useRef(new Map())
+  const tentative = useRef(null)
+
+  async function refresh(signal) {
+    try {
+      const result = await json('/devices', { signal })
+      if (signal?.aborted) return
+      setInventory(result)
+      setChoice(previous => result.devices.some(device => device.id === previous)
+        ? previous : (result.devices.find(device => device.state === 'device') || result.devices[0])?.id || '')
+    } catch (failure) {
+      if (!signal?.aborted) setError(failure.message)
+    }
+  }
+
+  useEffect(() => {
+    if (!tab.visible) return
+    const abort = new AbortController()
+    void refresh(abort.signal)
+    const timer = setInterval(() => void refresh(abort.signal), 3500)
+    return () => { abort.abort(); clearInterval(timer) }
+  }, [tab.visible])
+
+  useEffect(() => () => {
+    const previous = operation.current
+    operation.current = null
+    previous?.abort.abort()
+    previous?.queue?.close()
+    void remove(previous?.info)
+  }, [])
+
+  function notice(message) { setStatus(message); setError('') }
+
+  function releaseInput() {
+    const queue = operation.current?.queue
+    if (pointer.current) queue?.push({ ...pointer.current.input, phase: 'up' })
+    pointer.current = null
+    if (keys.current.size) queue?.push({ kind: 'hid', usages: [] })
+    keys.current.clear()
+  }
+
+  useEffect(() => {
+    if (!tab.visible) releaseInput()
+  }, [tab.visible])
+
+  async function stop() {
+    const previous = operation.current
+    releaseInput()
+    operation.current = null
+    previous?.queue?.close()
+    setConnected(null)
+    if (!draftActive.current) setReady(false)
+    if (!previous?.info) previous?.abort.abort()
+    else {
+      try { await remove(previous.info) } finally { previous.abort.abort() }
+    }
+  }
+
+  function paint(frame) {
+    const target = draftActive.current ? liveDuringMark.current : canvas.current
+    if (!target) return
+    const width = frame.displayWidth || frame.videoWidth || frame.width
+    const height = frame.displayHeight || frame.videoHeight || frame.height
+    if (!width || !height) return
+    const native = format.current
+    const rotation = native.width && native.height && ((native.width > native.height) === (width > height))
+      ? ((native.rotation || 0) + 360) % 360 : 0
+    const sideways = rotation === 90 || rotation === 270
+    if (geometry.current.rotation !== rotation ||
+        (geometry.current.width && geometry.current.width !== width) ||
+        (geometry.current.height && geometry.current.height !== height)) releaseInput()
+    geometry.current = { width, height, rotation, valid: true }
+    const targetWidth = sideways ? height : width
+    const targetHeight = sideways ? width : height
+    if (target.width !== targetWidth) target.width = targetWidth
+    if (target.height !== targetHeight) target.height = targetHeight
+    const gc = target.getContext('2d')
+    gc.save()
+    gc.translate(targetWidth / 2, targetHeight / 2)
+    gc.rotate(rotation * Math.PI / 180)
+    gc.drawImage(frame, -width / 2, -height / 2)
+    gc.restore()
+    if (!draftActive.current) setReady(true)
+  }
+
+  async function grab(info = operation.current?.info) {
+    if (!info || !['snapshot', 'wda'].includes(info.mode)) return
+    try {
+      const response = await request('/sessions/' + info.id + '/snapshot', { signal: operation.current.abort.signal })
+      if (!response.ok) throw new Error((await response.json()).error)
+      const frame = await createImageBitmap(await response.blob())
+      try { if (operation.current?.info === info) paint(frame) } finally { frame.close() }
+    } catch (failure) {
+      if (operation.current?.info === info) setError(failure.message)
+    }
+  }
+
+  async function connect(snapshot = false) {
+    const device = inventory.devices.find(item => item.id === choice)
+    if (!device || busy) return
+    setBusy(true)
+    notice('正在连接 ' + device.name)
+    await stop()
+    if (tab.signal.aborted) return
+    if (!draftActive.current) setMode('preview')
+    const abort = new AbortController()
+    const current = { abort, info: null, queue: null }
+    operation.current = current
+    format.current = {}
+    geometry.current = { rotation: 0 }
+    try {
+      const info = await post('/sessions', { deviceId: device.id, snapshot }, { signal: abort.signal })
+      if (operation.current !== current) { await remove(info); return }
+      current.info = info
+      current.queue = inputQueue(input => post('/sessions/' + info.id + '/input', input), failure => {
+        if (operation.current === current) setError(failure.message)
+      })
+      setConnected({ device, ...info })
+      notice(info.mode === 'snapshot' ? '已连接 · 单张截图' :
+        info.mode === 'wda' ? '已连接 · WDA 截图与触控' : '已连接 · 正在接收画面')
+      if (info.mode === 'snapshot' || info.mode === 'wda') {
+        await grab(info)
+      } else {
+        const fail = (failure) => {
+          if (operation.current !== current || abort.signal.aborted) return
+          setError(failure.message)
+          setStatus('预览已停止')
+          void stop()
+        }
+        void monitorVideo(info, request, abort.signal, paint, data => {
+          if (['width', 'height', 'rotation'].some(key => data[key] !== undefined && format.current[key] !== data[key])) {
+            releaseInput()
+            geometry.current.valid = false
+          }
+          format.current = { ...format.current, ...data }
+        }, fail).then(() => fail(new Error('视频连接已断开，可重新连接。')), fail)
+      }
+    } catch (failure) {
+      if (operation.current === current) {
+        setError(failure.message)
+        setStatus('连接失败')
+        await stop()
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function freeze() {
+    if (!ready || !canvas.current || !connected) return
+    releaseInput()
+    draftActive.current = true
+    const source = canvas.current
+    const image = document.createElement('canvas')
+    image.width = source.width
+    image.height = source.height
+    image.getContext('2d').drawImage(source, 0, 0)
+    frozen.current = image
+    const live = document.createElement('canvas')
+    live.width = source.width
+    live.height = source.height
+    live.getContext('2d').drawImage(source, 0, 0)
+    liveDuringMark.current = live
+    draftDevice.current = connected.device
+    setMarks([])
+    setMode('mark')
+    notice('画面已冻结。点击或拖框添加注释。')
+  }
+
+  function showLive() {
+    draftActive.current = false
+    tentative.current = null
+    frozen.current = null
+    const live = liveDuringMark.current
+    liveDuringMark.current = null
+    setMarks([])
+    setMode('preview')
+    setReady(!!connected && !!live)
+    if (connected && live && canvas.current) drawMarkers(canvas.current, live, [])
+    if (connected && ['snapshot', 'wda'].includes(connected.mode)) void grab()
+  }
+
+  function currentPoint(event, outside = false) {
+    const target = canvas.current
+    return pointOnFrame(event.clientX, event.clientY, target.getBoundingClientRect(),
+      target.width, target.height, outside)
+  }
+
+  function touch(point, phase) {
+    const raw = unrotate(point, geometry.current.rotation)
+    return { kind: 'pointer', phase, ...raw, width: geometry.current.width, height: geometry.current.height }
+  }
+
+  function down(event) {
+    if (!ready || event.button !== 0 || (mode !== 'control' && mode !== 'mark')) return
+    if (mode === 'control' && !geometry.current.valid) return
+    const point = currentPoint(event)
+    if (!point) return
+    event.preventDefault()
+    event.currentTarget.focus()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    if (mode === 'mark') {
+      tentative.current = { id: event.pointerId, start: point, end: point, note: '' }
+      drawMarkers(canvas.current, frozen.current, [...marks, tentative.current])
+    } else if (!pointer.current) {
+      const input = touch(point, 'down')
+      pointer.current = { id: event.pointerId, input }
+      operation.current?.queue?.push(input)
+    }
+  }
+
+  function move(event) {
+    const point = currentPoint(event, true)
+    if (!point) return
+    if (mode === 'mark' && tentative.current?.id === event.pointerId) {
+      tentative.current.end = point
+      drawMarkers(canvas.current, frozen.current, [...marks, tentative.current])
+    } else if (mode === 'control' && pointer.current?.id === event.pointerId) {
+      const input = touch(point, 'move')
+      pointer.current.input = input
+      operation.current?.queue?.push(input)
+    }
+  }
+
+  function up(event, cancelled = false) {
+    if (mode === 'mark' && tentative.current?.id === event.pointerId) {
+      const mark = tentative.current
+      tentative.current = null
+      if (cancelled) drawMarkers(canvas.current, frozen.current, marks)
+      else {
+        mark.end = currentPoint(event, true) || mark.end
+        setMarks([...marks, mark])
+      }
+    } else if (pointer.current?.id === event.pointerId) {
+      const point = cancelled ? null : currentPoint(event, true)
+      operation.current?.queue?.push(point ? touch(point, 'up') : { ...pointer.current.input, phase: 'up' })
+      pointer.current = null
+    }
+  }
+
+  useEffect(() => {
+    if (draftActive.current && canvas.current && frozen.current) drawMarkers(canvas.current, frozen.current, marks)
+  }, [marks, mode])
+
+  useEffect(() => {
+    if (!tab.visible || connected?.mode !== 'wda' || mode === 'mark') return
+    let running = true
+    let timer
+    async function tick() {
+      await grab()
+      if (running) timer = setTimeout(tick, 800)
+    }
+    timer = setTimeout(tick, 800)
+    return () => { running = false; clearTimeout(timer) }
+  }, [tab.visible, connected?.id, mode])
+
+  function keyboard(event, pressed) {
+    if (mode !== 'control' || !ready || !connected || event.nativeEvent.isComposing) return
+    const queue = operation.current?.queue
+    if (connected.mode === 'coredevice') {
+      const usage = hidUsage(event.code)
+      if (!usage) return
+      event.preventDefault()
+      event.stopPropagation()
+      if (event.repeat) return
+      if (pressed) keys.current.set(event.code, usage)
+      else keys.current.delete(event.code)
+      queue?.push({ kind: 'hid', usages: [...keys.current.values()] })
+    } else if (pressed && connected.mode === 'scrcpy') {
+      const supported = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Tab', 'Backspace', 'Delete', 'Escape']
+      if (supported.includes(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        event.preventDefault()
+        event.stopPropagation()
+        queue?.push({ kind: 'key', key: event.key })
+      }
+    }
+  }
+
+  async function sendAnnotation(action) {
+    if (!frozen.current || !draftDevice.current) return
+    const image = document.createElement('canvas')
+    drawMarkers(image, frozen.current, marks)
+    const description = annotationText(draftDevice.current, marks)
+    try {
+      if (action === 'copy') {
+        await navigator.clipboard.writeText(description)
+        notice('已复制注释')
+        return
+      }
+      const png = await canvasBlob(image)
+      if (action === 'export') {
+        const url = URL.createObjectURL(png)
+        const download = Object.assign(document.createElement('a'), { href: url, download: 'mobile-preview.png' })
+        download.click()
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+        return
+      }
+      if (marks.some(mark => !mark.note.trim())) throw new Error('请给每个编号填写注释。')
+      if (!tab.visible || tab.signal.aborted) throw new Error('请回到原会话后再加入草稿。')
+      addDraft(ctx, editors.get(sessionId), sessionId, png, description)
+      notice('截图和注释已加入当前对话草稿')
+    } catch (failure) {
+      setError(failure.message)
+    }
+  }
+
+  const selected = inventory.devices.find(device => device.id === choice)
+  const canControl = ready && !!connected && connected.mode !== 'snapshot'
+  return <section className="mdp-panel" aria-label="设备预览">
+    <style>{style}</style>
+    <div className="mdp-row">
+      <select className="mdp-select" aria-label="选择设备" value={choice} disabled={busy} onChange={event => setChoice(event.target.value)}>
+        <option value="">选择设备</option>
+        {inventory.devices.map(device => <option key={device.id} value={device.id}>
+          {device.name}{device.version ? ' · ' + device.version : ''}{device.state !== 'device' ? ' · ' + device.state : ''}
+        </option>)}
+      </select>
+      <Button onClick={() => refresh()}>刷新</Button>
+      {connected ? <Button onClick={async () => { await stop(); notice('已断开设备') }}>断开</Button>
+        : <Button primary disabled={!choice || busy} onClick={() => connect()}>连接</Button>}
+      {connected && selected && connected.device.id !== choice && <Button onClick={() => connect()} disabled={busy}>切换</Button>}
+    </div>
+    <div className="mdp-row" aria-label="预览操作">
+      {mode === 'mark' ? <Button onClick={showLive}>返回预览</Button> : <>
+        <Button disabled={!canControl} aria-pressed={mode === 'control'} onClick={() => {
+          releaseInput()
+          setMode(mode === 'control' ? 'preview' : 'control')
+          canvas.current?.focus()
+        }}>操作设备</Button>
+        <Button disabled={!ready || !connected} onClick={freeze}>标注当前画面</Button>
+        {['snapshot', 'wda'].includes(connected?.mode) && <Button onClick={() => grab()}>更新截图</Button>}
+        {mode === 'control' && <Button onClick={() => operation.current?.queue?.push({ kind: 'key', key: 'Home' })}>主屏幕</Button>}
+      </>}
+      {!connected && selected?.platform === 'ios' && inventory.tools.goIos &&
+        <Button onClick={() => connect(true)} disabled={busy}>仅截图</Button>}
+    </div>
+    <div className="mdp-stage">
+      {!ready && <span className="mdp-placeholder">{busy || connected ? '等待设备画面…' : '连接设备后显示画面'}</span>}
+      <canvas ref={canvas} className="mdp-surface" data-mode={mode} style={{ display: ready ? 'block' : 'none' }}
+        tabIndex={0} aria-label="手机画面" onPointerDown={down} onPointerMove={move}
+        onPointerUp={event => up(event)} onPointerCancel={event => up(event, true)}
+        onLostPointerCapture={event => up(event, true)} onKeyDown={event => keyboard(event, true)}
+        onKeyUp={event => keyboard(event, false)} onBlur={releaseInput} />
+    </div>
+    {mode === 'control' && connected?.mode === 'scrcpy' && <form className="mdp-row" onSubmit={event => {
+      event.preventDefault()
+      if (!text) return
+      operation.current?.queue?.push({ kind: 'text', text })
+      setText('')
+      canvas.current?.focus()
+    }}>
+      <input className="mdp-text" aria-label="输入到 Android" placeholder="向当前输入框粘贴文字"
+        value={text} onChange={event => setText(event.target.value)} maxLength={1000} />
+      <Button type="submit" disabled={!text}>发送文字</Button>
+    </form>}
+    {mode === 'mark' && <>
+      {marks.map((mark, index) => <div className="mdp-annotation" key={index}>
+        <span className="mdp-marker">{index + 1}</span>
+        <textarea className="mdp-note" aria-label={'标注 ' + (index + 1)} placeholder="描述现象或预期效果"
+          value={mark.note} onChange={event => setMarks(marks.map((item, i) => i === index ? { ...item, note: event.target.value } : item))}/>
+        <Button aria-label={'删除标注 ' + (index + 1)} onClick={() => setMarks(marks.filter((_, i) => i !== index))}>删除</Button>
+      </div>)}
+      <div className="mdp-row">
+        <Button primary onClick={() => sendAnnotation('draft')}>加入对话</Button>
+        <Button onClick={() => sendAnnotation('export')}>导出 PNG</Button>
+        <Button onClick={() => sendAnnotation('copy')}>复制注释</Button>
+      </div>
+    </>}
+    {status && <div className="mdp-status" role="status">{status}</div>}
+    {error && <div className="mdp-error" role="alert">{error}</div>}
+    {inventory.errors.map(message => <div className="mdp-error" key={message}>{message}</div>)}
+    {!inventory.devices.length && !inventory.errors.length &&
+      <div className="mdp-status">请连接 USB、解锁设备并授权。iPhone 需要桌面端 pymobiledevice3。</div>}
+  </section>
+}
+
+export function apply(ctx) {
+  const editors = new Map()
+  function DeviceButton({ sessionId, inputActions }) {
+    useEffect(() => {
+      if (!sessionId || !inputActions) return
+      editors.set(sessionId, inputActions)
+      return () => { if (editors.get(sessionId) === inputActions) editors.delete(sessionId) }
+    }, [sessionId, inputActions])
+    return <button type="button" className="mdp-composer" title="打开设备预览" onClick={event => {
+      const target = ctx.sidebarRight.commandTarget(event.currentTarget)
+      if (target) ctx.sidebarRight.openTabFromTarget(KIND, target)
+    }}>设备预览</button>
+  }
+  ctx.effect(() => ctx.sidebarRightTabs.register({
+    id: PACKAGE, kind: KIND, keepMounted: true, title: () => '设备预览',
+    guide: [{ id: 'open', order: 45, title: () => '设备预览', description: () => '连接、操作和标注手机画面' }],
+  }))
+  ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register(
+    { name: 'sidebar.right.pane.tab', key: PACKAGE }, props => <Panel {...props} ctx={ctx} editors={editors} />,
+  )))
+  ctx.effect(() => ctx.slots.inject('conversation.input.left', () => ctx.slots.register(
+    { name: 'conversation.input.left', id: PACKAGE }, DeviceButton,
+  )))
+}

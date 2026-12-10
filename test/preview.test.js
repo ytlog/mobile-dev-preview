@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import test from 'node:test'
+import { androidInputPacket } from '../src/android.js'
+import { avcCodec } from '../src/client/video.js'
+import { pointOnFrame, unrotate } from '../src/client/geometry.js'
+import { hidUsage, inputQueue } from '../src/client/input.js'
+import { createMobileHost, validateInput } from '../src/host.js'
+import { ByteReader, coreDevicePackets, hevcConfigurationAnnexB, hevcSampleAnnexB } from '../src/packets.js'
+import { startWda, wdaTargets } from '../src/wda.js'
+
+test('video packets survive fragmented lengths and payloads', async () => {
+  const stream = (async function* () {
+    yield Buffer.from([0, 0])
+    yield Buffer.from([0, 3, 2, 9])
+    yield Buffer.from([8, 0, 0, 0, 2, 4, 0])
+  })()
+  const packets = []
+  for await (const packet of coreDevicePackets(new ByteReader(stream))) {
+    packets.push([packet.type, ...packet.data])
+  }
+  assert.deepEqual(packets, [[2, 9, 8], [4, 0]])
+})
+
+test('HEVC fallback preserves parameter sets and all NAL units', () => {
+  const configuration = new Uint8Array(30)
+  configuration[21] = 3
+  configuration[22] = 1
+  configuration.set([32, 0, 1, 0, 2, 7, 8], 23)
+  const { sets, lengthBytes } = hevcConfigurationAnnexB(configuration)
+  assert.deepEqual([...Buffer.concat(sets)], [0, 0, 0, 1, 7, 8])
+  const sample = Buffer.from([0, 0, 0, 2, 9, 10, 0, 0, 0, 1, 11])
+  assert.deepEqual([...Buffer.concat([...hevcSampleAnnexB(sample, lengthBytes)])],
+    [0, 0, 0, 1, 9, 10, 0, 0, 0, 1, 11])
+})
+
+test('AVC codec is derived from screencast SPS, including a 4-byte start code', () => {
+  assert.equal(avcCodec(Uint8Array.of(0, 0, 0, 1, 0x67, 0x64, 0x00, 0x28)), 'avc1.640028')
+})
+
+test('touches outside the video are rejected and rotation is reversed', () => {
+  const rect = { left: 10, top: 0, width: 400, height: 400 }
+  assert.equal(pointOnFrame(100, 200, rect, 100, 200), null)
+  assert.deepEqual(pointOnFrame(210, 200, rect, 100, 200), { x: 0.5, y: 0.5 })
+  assert.deepEqual(unrotate({ x: 0.25, y: 0.8 }, 90), { x: 0.8, y: 0.75 })
+})
+
+test('scrcpy touch and UTF-8 packets use the expected wire fields', () => {
+  const touch = androidInputPacket(validateInput({ kind: 'pointer', phase: 'down', x: 1, y: 0.5, width: 200, height: 400 }))
+  assert.deepEqual([touch[0], touch[1], touch.readUInt32BE(10), touch.readUInt32BE(14),
+    touch.readUInt16BE(18), touch.readUInt16BE(20)], [2, 0, 199, 200, 200, 400])
+  const text = androidInputPacket(validateInput({ kind: 'text', text: '好' }))
+  assert.equal(text[9], 1)
+  assert.equal(text.readUInt32BE(10), 3)
+  assert.equal(text.subarray(14).toString(), '好')
+  assert.throws(() => validateInput({ kind: 'pointer', phase: 'down', x: 2, y: 0, width: 200, height: 400 }))
+  assert.equal(hidUsage('KeyA'), 4)
+  assert.equal(hidUsage('Digit0'), 39)
+})
+
+test('input backpressure retains down and release around the newest move', async () => {
+  let unlock
+  const gate = new Promise(resolve => { unlock = resolve })
+  const sent = []
+  const queue = inputQueue(async event => {
+    sent.push(event)
+    if (event.phase === 'down') await gate
+  }, assert.fail)
+  queue.push({ phase: 'down' })
+  queue.push({ phase: 'move', x: 0.1 })
+  queue.push({ phase: 'move', x: 0.5 })
+  queue.push({ phase: 'up' })
+  unlock()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(sent, [{ phase: 'down' }, { phase: 'move', x: 0.5 }, { phase: 'up' }])
+})
+
+test('device HTTP routes reject missing auth, remote clients and non-owner peers', async () => {
+  const host = createMobileHost()
+  try {
+    for (const [peer, address, header] of [
+      [null, '127.0.0.1', '1'],
+      [{ principal: { kind: 'viewer' } }, '127.0.0.1', '1'],
+      [{ principal: { kind: 'owner' } }, '192.0.2.1', '1'],
+      [{ principal: { kind: 'owner' } }, '127.0.0.1', undefined],
+    ]) {
+      let code
+      await host.handler({ socket: { remoteAddress: address }, headers: { 'x-dsh-mobile-preview': header } },
+        { writeHead: status => { code = status }, end() {} }, peer)
+      assert.equal(code, 403)
+    }
+  } finally {
+    await host.close()
+  }
+})
+
+test('configured WDA uses an existing local session and never starts or destroys it', async () => {
+  const calls = []
+  const server = createServer(async (request, response) => {
+    const buffers = []
+    for await (const chunk of request) buffers.push(chunk)
+    const raw = Buffer.concat(buffers).toString()
+    calls.push([request.method, request.url, raw ? JSON.parse(raw) : null])
+    const value = request.url.endsWith('/window/rect') ? { width: 400, height: 800 } :
+      request.url.endsWith('/screenshot') ? Buffer.from([0x89, 0x50]).toString('base64') : {}
+    response.end(JSON.stringify({ value }))
+  }).listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  try {
+    assert.throws(() => wdaTargets({ a: { url: 'http://192.0.2.1:8100', sessionId: 'owned' } }))
+    const devices = wdaTargets({ a: { url: 'http://127.0.0.1:' + server.address().port, sessionId: 'owned' } })
+    const signal = AbortSignal.timeout(5000)
+    const connection = await startWda(devices.a, signal)
+    await connection.screenshot(signal)
+    await connection.input({ kind: 'pointer', phase: 'down', x: 0.25, y: 0.5 })
+    await connection.input({ kind: 'pointer', phase: 'up', x: 0.5, y: 0.8 })
+    connection.close()
+    assert.deepEqual(calls.map(([method, path]) => [method, path]), [
+      ['GET', '/session/owned'], ['GET', '/session/owned/screenshot'], ['GET', '/session/owned/window/rect'],
+      ['POST', '/session/owned/actions'],
+    ])
+    const moves = calls.at(-1)[2].actions[0].actions.filter(action => action.type === 'pointerMove')
+    assert.deepEqual(moves.map(({ x, y }) => [x, y]), [[100, 400], [200, 640]])
+  } finally {
+    await new Promise(resolve => server.close(resolve))
+  }
+})

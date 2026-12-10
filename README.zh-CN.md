@@ -4,15 +4,33 @@
 
 移动设备预览（Mobile Dev Preview）是 DeepSeek Harness 的右侧栏插件。连接手机或启动本机模拟器后，可以在右栏查看画面，并将带编号的截图和备注加入当前会话草稿。
 
-![在浅色模式的 Harness 右侧栏标注 Android 路线卡片，输入框已收到截图和备注引用](assets/screenshots/demo-in-dsh-light.png)
+![Harness 右栏的 Android 屏幕标注和草稿中的编号截图、备注引用](assets/screenshots/android-annotation-light.png)
 
 ## 演示视频
 
-28 秒实录演示 Android 点按、静音与电源快捷键，以及截图、录屏和通过「采集 → 设备文件」下载照片。片尾展示如何把 Android 和 iOS 模拟器的标注加入同一会话草稿。录制使用浅色模式，配有中英文字幕。
+### 屏幕标注与草稿引用
 
-https://github.com/user-attachments/assets/62eff3ab-4561-4c5e-8373-705690230f1d
+在 Android 上吸附到控件，或在 iOS 模拟器上手动框选。将备注和带编号的截图加入当前草稿，删除草稿里的引用时，右栏标注也会同步移除。
 
-[下载 MP4](https://github.com/ytlog/mobile-dev-preview/blob/main/assets/demo/mobile-dev-preview-demo.mp4?raw=true)
+https://github.com/user-attachments/assets/c780dcae-7262-40bb-9717-3f7e3f84a2ef
+
+[下载标注视频](https://github.com/ytlog/mobile-dev-preview/blob/main/assets/videos/annotations.mp4?raw=true)
+
+### 实时预览与硬件快捷键
+
+在 Android 预览里点按手机，使用返回、静音和电源快捷键。
+
+https://github.com/user-attachments/assets/ac023b9c-23ae-4373-a737-81b7d1b1cadc
+
+[下载设备操作视频](https://github.com/ytlog/mobile-dev-preview/blob/main/assets/videos/device-controls.mp4?raw=true)
+
+### 截图、录屏与设备文件
+
+保存截图、录制屏幕，拍照后通过「采集 → 设备文件」下载照片。
+
+https://github.com/user-attachments/assets/659df53e-99bf-4205-b9eb-faea0dd6713a
+
+[下载采集与文件视频](https://github.com/ytlog/mobile-dev-preview/blob/main/assets/videos/capture-and-files.mp4?raw=true)
 
 ## 安装
 

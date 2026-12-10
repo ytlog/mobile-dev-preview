@@ -4,15 +4,33 @@ English · [简体中文](README.zh-CN.md)
 
 Mobile Dev Preview adds a phone preview to the DeepSeek Harness right sidebar. Connect a phone or start a local simulator, then attach numbered screenshots and notes to the current conversation draft.
 
-![Android screen annotated in the Harness sidebar in light mode, with the note and screenshot attached to the draft](assets/screenshots/demo-in-dsh-light.png)
+![Android screen annotated in the Harness sidebar in light mode, with the note and screenshot attached to the draft](assets/screenshots/android-annotation-light.png)
 
-## Demo video
+## Demo videos
 
-The 28-second demo shows Android touch control and hardware shortcuts for mute and power. It covers screenshots, screen recording, and downloading a photo from **Capture → Device files**, then adds Android and iOS annotations to the same draft. The recording uses light mode. Captions are in Chinese and English.
+### Screen annotations and draft references
 
-https://github.com/user-attachments/assets/62eff3ab-4561-4c5e-8373-705690230f1d
+Snap to Android UI elements or draw a region on iOS Simulator. Add the note and numbered screenshot to the current draft. Deleting the draft reference also removes its mark from the preview.
 
-[Download the MP4](https://github.com/ytlog/mobile-dev-preview/blob/main/assets/demo/mobile-dev-preview-demo.mp4?raw=true)
+https://github.com/user-attachments/assets/c780dcae-7262-40bb-9717-3f7e3f84a2ef
+
+[Download the annotation video](https://github.com/ytlog/mobile-dev-preview/blob/main/assets/videos/annotations.mp4?raw=true)
+
+### Live preview and hardware shortcuts
+
+Tap the Android preview, use the Back shortcut, and try the hardware shortcuts for mute and power.
+
+https://github.com/user-attachments/assets/ac023b9c-23ae-4373-a737-81b7d1b1cadc
+
+[Download the device controls video](https://github.com/ytlog/mobile-dev-preview/blob/main/assets/videos/device-controls.mp4?raw=true)
+
+### Screenshots, screen recording, and device files
+
+Save a screenshot, record the screen, and download a photo through **Capture → Device files**.
+
+https://github.com/user-attachments/assets/659df53e-99bf-4205-b9eb-faea0dd6713a
+
+[Download the capture and files video](https://github.com/ytlog/mobile-dev-preview/blob/main/assets/videos/capture-and-files.mp4?raw=true)
 
 ## Install
 

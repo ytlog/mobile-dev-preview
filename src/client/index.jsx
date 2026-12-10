@@ -919,7 +919,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
       </div>
     </div>}
     {mode === 'control' && !!connected?.buttons?.length &&
-      <DeviceButtons key={connected.id} buttons={connected.buttons} onPress={key => {
+      <DeviceButtons key={'buttons:' + connected.id} buttons={connected.buttons} onPress={key => {
         operation.current?.queue?.push({ kind: 'key', key })
         canvas.current?.focus({ preventScroll: true })
       }} />}
@@ -931,7 +931,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
       installing={setupInstalling} initialTab={selected?.platform === 'ios' ? 'ios' : 'android'}
       onCheck={() => { setSetupError(''); void checkEnvironment(); void refresh() }}
       onInstall={installEnvironment} onClose={() => setSetupOpen(false)} />}
-    {filesOpen && tab.visible && <DeviceFiles key={connected.id} session={connected} load={post} request={request}
+    {filesOpen && tab.visible && <DeviceFiles key={'files:' + connected.id} session={connected} load={post} request={request}
       onClose={() => setFileSession(null)} />}
     {!marking && status && !pending && !error && <p className="mdp-notice mdp-status" role="status">{status}</p>}
     <div className="mdp-workspace" data-marking={marking}>

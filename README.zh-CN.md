@@ -57,6 +57,21 @@ dsh plugin --profile desktop add "/absolute/path/dsh-mobile-dev-preview-0.1.0.tg
 
 标注期间先返回实时预览，再切换手机。收起右栏或切到其他会话时会释放设备连接，回到同一面板会尝试恢复。要把手机画面切到新窗口，在新窗口点击「连接手机」。
 
+## 设备按键和文件
+
+在右栏打开「操作」即可点击设备按键。让手机画面获得焦点后，可用 **Alt/Option + Shift** 加下表字母或方向键。
+
+| 按键 | 操作 | 支持的连接 |
+| --- | --- | --- |
+| B、M、S | 分别对应返回、菜单、最近任务 | Android |
+| H | 主屏幕 | Android、CoreDevice、WDA |
+| ↓ / ↑ | 降低 / 提高音量 | Android、CoreDevice、WDA 真机 |
+| L | 锁屏 | Android、CoreDevice |
+
+点击「文件」可浏览目录，并将单个不超过 32 MiB 的文件下载到桌面端或浏览器的下载位置。Android 使用共享存储，iOS 模拟器使用自己的媒体目录。已信任本机的 USB iPhone 通过 Apple File Conduit（AFC）访问媒体目录，需要插件管理的 pymobiledevice3，或通过 `DSH_MOBILE_PYTHON` 指定已安装 pymobiledevice3 的 Python。
+
+Android 导航键参考 [scrcpy 快捷键](https://github.com/Genymobile/scrcpy/blob/master/doc/shortcuts.md)，iPhone 使用 [pymobiledevice3 屏幕控制](https://doronz88.github.io/pymobiledevice3/latest/guides/screen-mirroring/)及其 [AFC 文件接口](https://doronz88.github.io/pymobiledevice3/latest/cli/afc/)。
+
 ## 手动配置
 
 要单独验证 iPhone 的采集链路，请连接已配对的手机并运行以下命令。验证后停止测试进程，再打开 Harness 预览。占用相机或麦克风的应用可能影响 iOS 实时镜像，必要时可切换到截图。

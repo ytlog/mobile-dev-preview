@@ -2,11 +2,14 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   Button, Input, Menu, StateDot, Tooltip, formatQuoteText,
   IconChevronDownOutlineRegular, IconChevronLeftOutlineRegular, IconCopyOutlineRegular,
-  IconCursorOutlineRegular, IconDownloadOutlineRegular, IconEditOutlineRegular, IconLayersOutlineRegular,
+  IconCursorOutlineRegular, IconDownloadOutlineRegular, IconEditOutlineRegular, IconEllipsisOutlineRegular,
+  IconFolderOpenOutlineRegular, IconLayersOutlineRegular,
   IconRefreshOutlineRegular, IconScreenshotOutlineRegular, IconSettingsOutlineRegular,
   IconTrashOutlineRegular, IconWarningOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives'
+import { deviceCommand, shortcutKey } from '../device-commands.js'
 import { AnnotationPopup } from './annotation-popup.jsx'
+import { DeviceFiles } from './device-files.jsx'
 import { createDraftAnnotations } from './draft-annotations.js'
 import { drawAnnotationOverlay, drawLayoutGrid, drawMarkers, pointOnFrame, unrotate } from './geometry.js'
 import { hidUsage, inputQueue } from './input.js'
@@ -67,6 +70,25 @@ function ToolButton({ label, icon, ...props }) {
   return <Tooltip label={label} side="bottom" delayMs={450} portal>
     <Button size="sm" className="mdp-icon-button" aria-label={label} icon={icon} {...props} />
   </Tooltip>
+}
+
+function DeviceButtons({ buttons, onPress }) {
+  const [open, setOpen] = useState(false)
+  const more = buttons.filter(key => ['VolumeDown', 'VolumeUp', 'Lock'].includes(key))
+  return <div className="mdp-device-buttons" role="group" aria-label="设备按键">
+    {buttons.filter(key => !more.includes(key)).map(key => {
+      const { label, hint } = deviceCommand(key)
+      return <Button size="sm" key={key} title={'Alt/Option + Shift + ' + hint}
+        aria-keyshortcuts={'Alt+Shift+' + hint} onClick={() => onPress(key)}>{label}</Button>
+    })}
+    {!!more.length && <Menu open={open} onClose={() => setOpen(false)}
+      onSelect={key => { setOpen(false); onPress(key) }} portal autoFocus
+      anchor={<Button size="sm" aria-label="更多设备按键" aria-haspopup="menu" aria-expanded={open}
+        icon={<IconEllipsisOutlineRegular size={15} />} onClick={() => setOpen(!open)}>更多按键</Button>}
+      items={more.map(key => ({ id: key, label: <span className="mdp-key-item">
+        {deviceCommand(key).label}<kbd>Alt/Option + Shift + {deviceCommand(key).hint}</kbd>
+      </span> }))} />}
+  </div>
 }
 
 function DeviceState({ label, state }) {
@@ -189,6 +211,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
   const [setupChecking, setSetupChecking] = useState(false)
   const [setupInstalling, setSetupInstalling] = useState('')
   const [setupError, setSetupError] = useState('')
+  const [fileSession, setFileSession] = useState(null)
   const canvas = useRef(null)
   const gridCanvas = useRef(null)
   const annotationCanvas = useRef(null)
@@ -207,6 +230,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
   const format = useRef({})
   const pointer = useRef(null)
   const keys = useRef(new Map())
+  const heldShortcuts = useRef(new Set())
   const tentative = useRef(null)
   const layoutCapture = useRef(null)
   const nextMarkId = useRef(1)
@@ -286,6 +310,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
     pointer.current = null
     if (keys.current.size) queue?.push({ kind: 'hid', usages: [] })
     keys.current.clear()
+    heldShortcuts.current.clear()
   }
 
   function detach() {
@@ -509,6 +534,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
 
   function freeze() {
     if (!ready || !canvas.current || !connected) return
+    setFileSession(null)
     releaseInput()
     draftActive.current = true
     const source = canvas.current
@@ -692,6 +718,21 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
   function keyboard(event, pressed) {
     if (mode !== 'control' || !ready || !connected || event.nativeEvent.isComposing) return
     const queue = operation.current?.queue
+    const shortcut = shortcutKey(event, connected.buttons || [])
+    if (shortcut || heldShortcuts.current.has(event.code)) {
+      event.preventDefault()
+      event.stopPropagation()
+      if (!pressed) heldShortcuts.current.delete(event.code)
+      else if (!event.repeat && shortcut) {
+        if (keys.current.size) {
+          keys.current.clear()
+          queue?.push({ kind: 'hid', usages: [] })
+        }
+        heldShortcuts.current.add(event.code)
+        queue?.push({ kind: 'key', key: shortcut })
+      }
+      return
+    }
     if (connected.mode === 'coredevice') {
       const usage = hidUsage(event.code)
       if (!usage) return
@@ -771,6 +812,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
   const pending = busy || (!!connected && !ready)
   const activity = marking ? '已冻结' : pending ? '连接中' : connected && ready ? (still ? '截图预览' : '实时预览') : ''
   const activityState = marking ? 'idle' : pending ? 'ongoing' : still ? 'idle' : activity ? 'done' : undefined
+  const filesOpen = !marking && !!connected?.files && fileSession === connected.id
   return <section className="mdp-panel" aria-label="设备预览">
     <div className="mdp-toolbar">
       <DevicePicker devices={inventory.devices} selected={selected} choice={choice} marking={marking}
@@ -813,10 +855,16 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
           disabled={layoutLoading} aria-busy={layoutLoading} aria-pressed={showGrid}
           onClick={() => setShowGrid(!showGrid)}>布局网格</Button>}
         {!marking && still && <ToolButton label="更新截图" icon={<IconRefreshOutlineRegular size={15} />} onClick={() => grab()} />}
-        {mode === 'control' && <Button size="sm"
-          onClick={() => operation.current?.queue?.push({ kind: 'key', key: 'Home' })}>主屏幕</Button>}
+        {!marking && connected?.files && <Button size="sm" aria-label="设备文件" aria-expanded={filesOpen}
+          icon={<IconFolderOpenOutlineRegular size={15} />}
+          onClick={() => setFileSession(filesOpen ? null : connected.id)}>文件</Button>}
       </div>
     </div>}
+    {mode === 'control' && !!connected?.buttons?.length &&
+      <DeviceButtons key={connected.id} buttons={connected.buttons} onPress={key => {
+        operation.current?.queue?.push({ kind: 'key', key })
+        canvas.current?.focus({ preventScroll: true })
+      }} />}
     {!!(error || inventory.errors.length) && <div className="mdp-feedback" role="alert">
       <IconWarningOutlineRegular size={15} />
       <span>{[error, ...inventory.errors].filter(Boolean).join('\n')}</span>
@@ -825,6 +873,8 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
       installing={setupInstalling} initialTab={selected?.platform === 'ios' ? 'ios' : 'android'}
       onCheck={() => { setSetupError(''); void checkEnvironment(); void refresh() }}
       onInstall={installEnvironment} onClose={() => setSetupOpen(false)} />}
+    {filesOpen && tab.visible && <DeviceFiles key={connected.id} session={connected} load={post} request={request}
+      onClose={() => setFileSession(null)} />}
     {!marking && status && !pending && !error && <p className="mdp-notice mdp-status" role="status">{status}</p>}
     <div className="mdp-workspace" data-marking={marking}>
       <div className="mdp-viewport" ref={viewport}>

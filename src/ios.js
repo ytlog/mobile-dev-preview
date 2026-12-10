@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { iphoneButtons } from './device-commands.js'
 import { childProcess, command, executable, iosTool, sleep } from './process.js'
 
 export async function iphoneDevices(config) {
@@ -90,6 +91,7 @@ export async function startIphone(device, config, signal) {
     let keys = new Set()
     return {
       mode: 'coredevice',
+      buttons: Object.keys(iphoneButtons),
       ended: processHandle.stopped,
       hasH264Fallback: !!(executable(config.ffmpegPath) || executable('ffmpeg')),
       request,
@@ -103,16 +105,16 @@ export async function startIphone(device, config, signal) {
           path = '/key'
           keys = new Set(input.usages)
           body = { usages: [...keys] }
-        } else if (input.kind === 'key' && input.key === 'Home') {
+        } else if (input.kind === 'key' && Object.hasOwn(iphoneButtons, input.key)) {
           path = '/button'
-          body = { name: 'home' }
+          body = { name: iphoneButtons[input.key] }
         } else {
           throw new Error('iPhone 操作模式支持实体键盘按键。')
         }
         const response = await request(path, { method: 'POST', body: JSON.stringify(body),
           headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(2500) })
-        if (!response.ok) throw new Error('iPhone 输入失败，状态 ' + response.status)
         await response.body?.cancel()
+        if (!response.ok) throw new Error('iPhone 输入失败，状态 ' + response.status)
       },
       async close() {
         if (keys.size && !processHandle.ended) {

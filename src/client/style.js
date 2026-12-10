@@ -178,6 +178,105 @@ button.mdp-composer-button {
   align-items: center;
 }
 
+.mdp-device-buttons {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 var(--mdp-inset) 8px;
+  padding: 4px;
+  border: var(--dsh-hairline-width, .5px) solid var(--mdp-line);
+  border-radius: var(--dsw-radius-md);
+  background: var(--mdp-stage);
+}
+
+.mdp-key-item {
+  display: flex;
+  flex: 1;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mdp-key-item kbd, .mdp-file-size {
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-xxxs-11);
+  white-space: nowrap;
+}
+
+.mdp-files {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  max-height: min(35vh, 248px);
+  margin: 0 var(--mdp-inset) 8px;
+  overflow: hidden;
+  border: var(--dsh-hairline-width, .5px) solid var(--mdp-line);
+  border-radius: var(--dsw-radius-md);
+  background: var(--mdp-layer);
+}
+
+.mdp-files-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 4px 10px;
+  border-bottom: var(--dsh-hairline-width, .5px) solid var(--mdp-line);
+}
+
+.mdp-files-header h3 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  margin: 0;
+  font: var(--dsw-font-xs-13);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mdp-file-list {
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 6px;
+  margin: 0;
+  list-style: none;
+}
+
+.mdp-file-list li {
+  display: flex;
+  min-width: 0;
+  min-height: 29px;
+  align-items: center;
+  gap: 8px;
+}
+
+.mdp-file-folder {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+}
+
+.mdp-file-folder span, .mdp-file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mdp-file-name { flex: 1; padding-inline-start: 8px; }
+.mdp-files-message {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 10px;
+  overflow-wrap: anywhere;
+  color: var(--dsw-alias-label-secondary);
+}
+.mdp-files-message[role=alert] { color: var(--dsw-alias-state-error-primary); }
+
 .mdp-modes {
   padding: 2px;
   background: var(--mdp-stage);

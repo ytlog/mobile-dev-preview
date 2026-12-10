@@ -1,4 +1,6 @@
 // Attach to an existing local WebDriverAgent session. Its creator owns its lifetime.
+import { wdaButtons } from './device-commands.js'
+
 const LOOPBACK = new Set(['127.0.0.1', '[::1]', 'localhost'])
 
 export function wdaTargets(source) {
@@ -34,14 +36,15 @@ export async function startWda(target, signal) {
   await call('')
   return {
     mode: 'wda',
+    buttons: Object.keys(wdaButtons),
     async screenshot(requestSignal) {
       const picture = Buffer.from(await call('/screenshot', undefined, requestSignal), 'base64')
       if (picture[0] !== 0x89 || picture[1] !== 0x50) throw new Error('WDA 未返回 PNG 截图。')
       return picture
     },
     async input(input) {
-      if (input.kind === 'key' && input.key === 'Home') {
-        return call('/wda/pressButton', { name: 'home' })
+      if (input.kind === 'key' && Object.hasOwn(wdaButtons, input.key)) {
+        return call('/wda/pressButton', { name: wdaButtons[input.key] })
       }
       if (input.kind !== 'pointer') throw new Error('当前 WDA 会话支持触控。')
       if (input.phase === 'down') {

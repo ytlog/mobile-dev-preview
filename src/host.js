@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { androidDevices, startAndroid } from './android.js'
+import { deviceFiles, FILE_LIMIT, filePath } from './device-files.js'
 import { iphoneDevices, iphoneScreenshot, startIphone } from './ios.js'
 import { adbPath, executable, iosTool } from './process.js'
 import { createSetup } from './setup.js'
@@ -143,6 +144,7 @@ export function createMobileHost(config = {}) {
       }
       const session = {
         id: randomUUID(), peerId, device, connection, abort, touched: Date.now(),
+        files: deviceFiles(device, config),
         inputs: Promise.resolve(), pendingInputs: 0, activeStream: false,
       }
       reservation.session = session
@@ -213,7 +215,9 @@ export function createMobileHost(config = {}) {
         const session = await start(peer.id, options.deviceId, options.snapshot === true, options.replace === true, response)
         if (!session) return json(response, 409, { error: '手机正在另一个窗口预览。点击「连接手机」可切换到这里。' })
         return json(response, 201, { id: session.id, mode: session.connection.mode,
-          h264Fallback: session.connection.hasH264Fallback === true, layout: !!session.connection.layout })
+          h264Fallback: session.connection.hasH264Fallback === true, layout: !!session.connection.layout,
+          buttons: session.connection.buttons || [],
+          files: session.files ? { root: session.files.root, maxBytes: FILE_LIMIT } : undefined })
       }
       const session = resource === 'sessions' && sessions.get(id)
       if (!session || session.peerId !== peer.id || parts.length > 3) {
@@ -259,6 +263,31 @@ export function createMobileHost(config = {}) {
           return json(response, 200, capture)
         } finally {
           session.layoutPending = false
+          response.off('close', cancel)
+        }
+      }
+      if ((action === 'files' || action === 'download') && method === 'POST' && session.files) {
+        const download = action === 'download'
+        const path = filePath((await body(request))?.path, download)
+        if (session.pendingFiles) return json(response, 409, { error: '正在处理另一个文件请求。' })
+        const canceled = new AbortController()
+        const cancel = () => canceled.abort()
+        response.once('close', cancel)
+        session.pendingFiles = true
+        try {
+          const signal = AbortSignal.any([session.abort.signal, canceled.signal])
+          if (!download) {
+            const listing = await session.files.list(path, signal)
+            if (!signal.aborted && !response.destroyed) return json(response, 200, listing)
+            return
+          }
+          const contents = await session.files.download(path, signal)
+          if (signal.aborted || response.destroyed) return
+          response.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store',
+            'content-length': contents.length, 'content-disposition': 'attachment', 'x-content-type-options': 'nosniff' })
+          return response.end(contents)
+        } finally {
+          session.pendingFiles = false
           response.off('close', cancel)
         }
       }

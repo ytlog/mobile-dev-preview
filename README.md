@@ -57,6 +57,21 @@ The plugin checks dependencies when the panel first opens. Open **Environment Se
 
 Return to the live preview before switching devices. Collapsing the preview or switching conversations releases the device connection. Returning to the same panel attempts to resume it. Click **Connect** in a new window to move the preview there.
 
+## Device buttons and files
+
+Open **Control** (操作) for on-screen device buttons. Focus the phone image to use **Alt/Option + Shift** with the keys below.
+
+| Key | Action | Connections |
+| --- | --- | --- |
+| B, M, S | Back, Menu, recent apps respectively | Android |
+| H | Home | Android, CoreDevice, WDA |
+| ↓ / ↑ | Volume down / up | Android, CoreDevice, WDA real devices |
+| L | Lock | Android, CoreDevice |
+
+Choose **Files** (文件) to browse and download files up to 32 MiB. Android exposes shared storage. The iOS Simulator exposes its Media folder, and a trusted USB iPhone exposes the Media directory through Apple File Conduit (AFC). For iPhone files, use the plugin-managed pymobiledevice3 installation or set `DSH_MOBILE_PYTHON` to a Python interpreter with pymobiledevice3 installed. Downloads use the browser or desktop download location.
+
+The Android navigation shortcuts follow [scrcpy's key conventions](https://github.com/Genymobile/scrcpy/blob/master/doc/shortcuts.md). iPhone controls and Media access use [pymobiledevice3](https://doronz88.github.io/pymobiledevice3/latest/guides/screen-mirroring/) and [AFC](https://doronz88.github.io/pymobiledevice3/latest/cli/afc/).
+
 ## Manual configuration
 
 To check the iPhone capture pipeline independently of Harness, run the following commands with a paired phone connected. Stop the test server before opening the Harness preview. Apps using the camera or microphone can interfere with live iOS mirroring. Switch to screenshots when needed.

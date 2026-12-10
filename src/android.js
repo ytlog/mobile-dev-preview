@@ -3,12 +3,13 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { createConnection } from 'node:net'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { androidButtons } from './device-commands.js'
 import { adbPath, childProcess, command, executable, sleep } from './process.js'
 import { managedPaths, SCRCPY_SHA256, SCRCPY_VERSION } from './tool-paths.js'
 
 export { SCRCPY_VERSION } from './tool-paths.js'
 const ANDROID_KEYS = Object.freeze({
-  Backspace: 67, Delete: 112, Enter: 66, Tab: 61, Escape: 4, Home: 3,
+  ...androidButtons, Backspace: 67, Delete: 112, Enter: 66, Tab: 61, Escape: 4,
   ArrowUp: 19, ArrowDown: 20, ArrowLeft: 21, ArrowRight: 22,
 })
 
@@ -198,6 +199,7 @@ export async function startAndroid(device, config, signal) {
     signal.throwIfAborted()
     return {
       mode: 'scrcpy',
+      buttons: Object.keys(androidButtons),
       video,
       ended: processHandle.stopped,
       layout: requestSignal => captureLayout(run, requestSignal),

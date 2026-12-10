@@ -9,6 +9,8 @@ import { createDraftAnnotations } from '../src/client/draft-annotations.js'
 import { drawAnnotationOverlay, drawLayoutGrid, notePosition, pointOnFrame, unrotate } from '../src/client/geometry.js'
 import { hidUsage, inputQueue } from '../src/client/input.js'
 import { hitLayout, parentElement, similarPixels } from '../src/client/layout.js'
+import { androidButtons, iphoneButtons, shortcutKey } from '../src/device-commands.js'
+import { filePath } from '../src/device-files.js'
 import { createMobileHost, validateInput } from '../src/host.js'
 import { ByteReader, coreDevicePackets, hevcConfigurationAnnexB, hevcSampleAnnexB } from '../src/packets.js'
 import { startWda, wdaTargets } from '../src/wda.js'
@@ -179,6 +181,27 @@ test('scrcpy touch and UTF-8 packets use the expected wire fields', () => {
   assert.equal(hidUsage('Digit0'), 39)
 })
 
+test('remote shortcuts only select available device buttons and preserve Android keycodes', () => {
+  const combo = { altKey: true, shiftKey: true, ctrlKey: false, metaKey: false }
+  assert.equal(shortcutKey({ ...combo, code: 'KeyB' }, Object.keys(androidButtons)), 'Back')
+  assert.equal(shortcutKey({ ...combo, code: 'KeyB' }, Object.keys(iphoneButtons)), undefined)
+  assert.equal(shortcutKey({ ...combo, shiftKey: false, code: 'KeyH' }, Object.keys(iphoneButtons)), undefined)
+  assert.equal(shortcutKey({ ...combo, code: 'ArrowUp' }, Object.keys(iphoneButtons)), 'VolumeUp')
+  for (const [key, value] of [['Back', 4], ['Home', 3], ['Menu', 82], ['RecentApps', 187],
+    ['VolumeDown', 25], ['VolumeUp', 24], ['Lock', 223]]) {
+    const packet = androidInputPacket(validateInput({ kind: 'key', key }))
+    assert.deepEqual([packet.readUInt32BE(2), packet.readUInt32BE(16), packet[1], packet[15]], [value, value, 0, 1])
+  }
+})
+
+test('device file paths accept literal names and reject traversal or invalid segments', () => {
+  assert.deepEqual(filePath([]), [])
+  assert.deepEqual(filePath(['Download', "测试 ' sample.txt"], true), ['Download', "测试 ' sample.txt"])
+  for (const path of ['Download', [], ['..'], ['file/name'], ['file\\name'], ['bad\u0000name'], ['\ud800']]) {
+    assert.throws(() => filePath(path, true), /路径无效/)
+  }
+})
+
 test('input backpressure retains down and release around the newest move', async () => {
   let unlock
   const gate = new Promise(resolve => { unlock = resolve })
@@ -255,12 +278,15 @@ test('configured WDA uses an existing local session and never starts or destroys
     await connection.screenshot(signal)
     await connection.input({ kind: 'pointer', phase: 'down', x: 0.25, y: 0.5 })
     await connection.input({ kind: 'pointer', phase: 'up', x: 0.5, y: 0.8 })
+    await connection.input({ kind: 'key', key: 'VolumeUp' })
+    await assert.rejects(connection.input({ kind: 'key', key: 'Menu' }))
     connection.close()
     assert.deepEqual(calls.map(([method, path]) => [method, path]), [
       ['GET', '/session/owned'], ['GET', '/session/owned/screenshot'], ['GET', '/session/owned/window/rect'],
-      ['POST', '/session/owned/actions'],
+      ['POST', '/session/owned/actions'], ['POST', '/session/owned/wda/pressButton'],
     ])
-    const moves = calls.at(-1)[2].actions[0].actions.filter(action => action.type === 'pointerMove')
+    assert.deepEqual(calls.at(-1)[2], { name: 'volumeup' })
+    const moves = calls.at(-2)[2].actions[0].actions.filter(action => action.type === 'pointerMove')
     assert.deepEqual(moves.map(({ x, y }) => [x, y]), [[100, 400], [200, 640]])
   } finally {
     await new Promise(resolve => server.close(resolve))

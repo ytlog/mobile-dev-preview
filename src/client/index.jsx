@@ -30,12 +30,18 @@ async function request(path, options = {}) {
 async function json(path, options) {
   const response = await request(path, options)
   const result = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(result.error || '设备服务返回 ' + response.status)
+  if (!response.ok) {
+    throw Object.assign(new Error(result.error || '设备服务返回 ' + response.status), { status: response.status })
+  }
   return result
 }
 
 const post = (path, data, options) => json(path, { method: 'POST', body: JSON.stringify(data), ...options })
-const remove = (info) => info && json('/sessions/' + info.id, { method: 'DELETE' }).catch(() => {})
+const remove = async (info) => {
+  if (info) await json('/sessions/' + info.id, {
+    method: 'DELETE', keepalive: true, signal: AbortSignal.timeout(5000),
+  }).catch(() => {})
+}
 const canvasBlob = canvas => new Promise((resolve, reject) =>
   canvas.toBlob(value => value ? resolve(value) : reject(new Error('无法导出画面。')), 'image/png'))
 
@@ -168,6 +174,8 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
   const visible = useRef(false)
   visible.current = tab.visible
   const operation = useRef(null)
+  const releasing = useRef(null)
+  const resumePreview = useRef(null)
   const frozen = useRef(null)
   const liveDuringMark = useRef(null)
   const draftDevice = useRef(null)
@@ -247,15 +255,6 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     return () => { abort.abort(); clearInterval(timer) }
   }, [tab.visible])
 
-  useEffect(() => () => {
-    const previous = operation.current
-    operation.current = null
-    previous?.abort.abort()
-    previous?.queue?.close()
-    layoutCapture.current?.abort()
-    void remove(previous?.info)
-  }, [])
-
   function notice(message) { setStatus(message); setError('') }
 
   function releaseInput() {
@@ -266,26 +265,87 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     keys.current.clear()
   }
 
-  useEffect(() => {
-    if (!tab.visible) releaseInput()
-  }, [tab.visible])
-
-  async function stop() {
+  function detach() {
     const previous = operation.current
+    if (!previous) return releasing.current
     releaseInput()
     operation.current = null
-    previous?.queue?.close()
+    previous.queue?.close()
+    if (!previous.info) previous.abort.abort()
+    releasing.current = remove(previous.info).finally(() => previous.abort.abort())
+    return releasing.current
+  }
+
+  function stop() {
+    const released = detach()
     if (layoutCapture.current) {
       layoutCapture.current.abort()
       setLayoutStatus('')
     }
     setConnected(null)
+    setBusy(false)
     if (!draftActive.current) setReady(false)
-    if (!previous?.info) previous?.abort.abort()
-    else {
-      try { await remove(previous.info) } finally { previous.abort.abort() }
-    }
+    return released
   }
+
+  function canPreview() {
+    return visible.current && !document.hidden && !tab.signal.aborted
+  }
+
+  function suspendPreview() {
+    const current = operation.current
+    if (!current) return
+    resumePreview.current = { device: current.device, snapshot: current.snapshot }
+    void stop()
+  }
+
+  function updatePreviewVisibility() {
+    if (!canPreview()) return suspendPreview()
+    const previous = resumePreview.current
+    resumePreview.current = null
+    if (previous) void connect(previous.device, previous.snapshot, false)
+  }
+
+  useEffect(updatePreviewVisibility, [tab.visible])
+
+  useEffect(() => {
+    function dispose() {
+      resumePreview.current = null
+      layoutCapture.current?.abort()
+      void detach()
+    }
+    document.addEventListener('visibilitychange', updatePreviewVisibility)
+    window.addEventListener('pagehide', suspendPreview)
+    window.addEventListener('pageshow', updatePreviewVisibility)
+    tab.signal.addEventListener('abort', dispose)
+    return () => {
+      document.removeEventListener('visibilitychange', updatePreviewVisibility)
+      window.removeEventListener('pagehide', suspendPreview)
+      window.removeEventListener('pageshow', updatePreviewVisibility)
+      tab.signal.removeEventListener('abort', dispose)
+      dispose()
+    }
+  }, [tab.signal])
+
+  useEffect(() => {
+    const current = operation.current
+    if (!connected || current?.info?.id !== connected.id) return
+    const timer = setInterval(async () => {
+      try {
+        const response = await request('/sessions/' + connected.id + '/heartbeat', {
+          method: 'POST', signal: AbortSignal.any([current.abort.signal, AbortSignal.timeout(4000)]),
+        })
+        await response.body?.cancel()
+        if (response.status === 404 && operation.current === current) {
+          setError('预览连接已关闭，可以重新连接。')
+          void stop()
+        }
+      } catch {
+        // Retry on the next heartbeat if the local request was interrupted.
+      }
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [connected?.id])
 
   function paint(frame) {
     const target = draftActive.current ? liveDuringMark.current : canvas.current
@@ -326,22 +386,22 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     }
   }
 
-  async function connect(device, snapshot = false) {
-    if (device?.state !== 'device' || busy) return
+  async function connect(device, snapshot = false, replace = true) {
+    if (device?.state !== 'device' || !canPreview() || operation.current?.opening) return
+    const released = stop()
+    const abort = new AbortController()
+    const current = { abort, device, snapshot, info: null, queue: null, opening: true }
+    operation.current = current
     setBusy(true)
     notice('正在连接 ' + device.name)
-    let current
     try {
-      await stop()
-      if (tab.signal.aborted) return
+      await released
+      if (operation.current !== current) return
       setText('')
       if (!draftActive.current) setMode('preview')
-      const abort = new AbortController()
-      current = { abort, info: null, queue: null }
-      operation.current = current
       format.current = {}
       geometry.current = { rotation: 0 }
-      const info = await post('/sessions', { deviceId: device.id, snapshot }, { signal: abort.signal })
+      const info = await post('/sessions', { deviceId: device.id, snapshot, replace }, { signal: abort.signal })
       if (operation.current !== current) { await remove(info); return }
       current.info = info
       current.queue = inputQueue(input => post('/sessions/' + info.id + '/input', input), failure => {
@@ -374,11 +434,14 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
         setError(failure.message)
         setStatus('连接失败')
         if (device.platform === 'android' && /scrcpy|Android SDK/.test(failure.message)) setSetupOpen(true)
-        if (device.platform === 'ios') setSetupOpen(true)
+        if (device.platform === 'ios' && failure.status !== 409) setSetupOpen(true)
         await stop()
       }
     } finally {
-      setBusy(false)
+      if (operation.current === current) {
+        current.opening = false
+        setBusy(false)
+      }
     }
   }
 

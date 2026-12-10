@@ -181,3 +181,47 @@ test('configured WDA uses an existing local session and never starts or destroys
     await new Promise(resolve => server.close(resolve))
   }
 })
+
+test('reconnecting replaces an old preview and stops renewing abandoned sessions', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'] })
+  const wda = createServer((_, response) => response.end('{"value":{}}')).listen(0, '127.0.0.1')
+  t.after(() => new Promise(resolve => wda.close(resolve)))
+  await once(wda, 'listening')
+  const host = createMobileHost({
+    wdaTargets: { 'test-reconnect': { url: 'http://127.0.0.1:' + wda.address().port, sessionId: 'external' } },
+  })
+  t.after(() => host.close())
+  const relay = createServer((request, response) => {
+    void host.handler(request, response, { id: request.headers['test-window'], principal: { kind: 'owner' } })
+  }).listen(0, '127.0.0.1')
+  t.after(() => new Promise(resolve => relay.close(resolve)))
+  await once(relay, 'listening')
+  function request(path, window, method, body) {
+    return fetch('http://127.0.0.1:' + relay.address().port + '/api/mobile-dev-preview/sessions' + path, {
+      method, headers: { 'x-dsh-mobile-preview': '1', 'test-window': window, 'content-type': 'application/json' },
+      body: body && JSON.stringify(body),
+    })
+  }
+  const open = (window, replace) => request('', window, 'POST', { deviceId: 'ios:test-reconnect', replace })
+  const heartbeat = (id, window) => request('/' + id + '/heartbeat', window, 'POST')
+
+  const old = await open('old-window')
+  assert.equal(old.status, 201)
+  const first = (await old.json()).id
+  assert.equal((await open('reopened-window', false)).status, 409)
+  assert.equal((await heartbeat(first, 'reopened-window')).status, 404)
+
+  const replacement = await open('reopened-window', true)
+  assert.equal(replacement.status, 201)
+  const second = (await replacement.json()).id
+  assert.notEqual(first, second)
+  assert.equal((await request('/' + first, 'old-window', 'DELETE')).status, 404)
+
+  t.mock.timers.tick(20000)
+  assert.equal((await heartbeat(second, 'reopened-window')).status, 204)
+  t.mock.timers.tick(20000)
+  assert.equal((await open('third-window', false)).status, 409)
+  t.mock.timers.tick(5000)
+  assert.equal((await heartbeat(second, 'reopened-window')).status, 404)
+  assert.equal((await open('third-window', false)).status, 201)
+})

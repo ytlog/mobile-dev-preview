@@ -12,6 +12,7 @@ export const name = 'mobile-dev-preview'
 export const inject = ['webServer']
 const PREFIX = '/api/mobile-dev-preview'
 const LOCAL_ADDRESSES = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
+const SESSION_TIMEOUT = 25000
 
 function json(response, status, value) {
   response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
@@ -69,6 +70,7 @@ export function createMobileHost(config = {}) {
   const sessions = new Map()
   const reserved = new Map()
   const setup = createSetup(config)
+  let closing = false
 
   async function listDevices() {
     const results = await Promise.allSettled([androidDevices(config), iphoneDevices(config)])
@@ -100,17 +102,33 @@ export function createMobileHost(config = {}) {
     return session.ending
   }
 
-  async function start(peerId, deviceId, snapshot, response) {
+  async function start(peerId, deviceId, snapshot, replace, response) {
     if (typeof deviceId !== 'string') throw new Error('需要指定设备。')
     const { devices, errors } = await listDevices()
     const device = devices.find(entry => entry.id === deviceId)
     if (!device) throw new Error(errors[0] || '设备已断开，请重新选择。')
     if (device.state !== 'device') throw new Error('设备未就绪，请解锁并检查 USB 调试授权。')
-    if (reserved.has(device.id)) throw new Error('这个设备已在预览中，请先关闭原预览。')
+    while (true) {
+      if (closing || response.destroyed) throw new Error('预览请求已取消。')
+      const previous = reserved.get(device.id)
+      if (!previous) break
+      if (previous.session?.ending) {
+        await previous.session.ending
+      } else if (!replace) {
+        return null
+      } else if (previous.session) {
+        await end(previous.session)
+      } else {
+        previous.abort.abort()
+        await previous.opened
+      }
+    }
     const abort = new AbortController()
+    const { promise: opened, resolve: finishOpening } = Promise.withResolvers()
+    const reservation = { abort, opened, session: null }
     const cancel = () => { if (!response.writableEnded) abort.abort() }
     response.once('close', cancel)
-    reserved.set(device.id, abort)
+    reserved.set(device.id, reservation)
     try {
       const forceSnapshot = snapshot && device.platform === 'ios'
       const connection = forceSnapshot ? {
@@ -126,6 +144,7 @@ export function createMobileHost(config = {}) {
         id: randomUUID(), peerId, device, connection, abort, touched: Date.now(),
         inputs: Promise.resolve(), pendingInputs: 0, activeStream: false,
       }
+      reservation.session = session
       sessions.set(session.id, session)
       connection.ended?.then(() => end(session)).catch(() => {})
       return session
@@ -134,6 +153,7 @@ export function createMobileHost(config = {}) {
       throw error
     } finally {
       response.off('close', cancel)
+      finishOpening()
     }
   }
 
@@ -189,7 +209,8 @@ export function createMobileHost(config = {}) {
       }
       if (resource === 'sessions' && parts.length === 1 && method === 'POST') {
         const options = await body(request)
-        const session = await start(peer.id, options.deviceId, options.snapshot === true, response)
+        const session = await start(peer.id, options.deviceId, options.snapshot === true, options.replace === true, response)
+        if (!session) return json(response, 409, { error: '手机正在另一个窗口预览。点击「连接手机」可切换到这里。' })
         return json(response, 201, { id: session.id, mode: session.connection.mode,
           h264Fallback: session.connection.hasH264Fallback === true, layout: !!session.connection.layout })
       }
@@ -198,6 +219,10 @@ export function createMobileHost(config = {}) {
         return json(response, 404, { error: '预览会话已关闭。' })
       }
       session.touched = Date.now()
+      if (action === 'heartbeat' && method === 'POST') {
+        response.writeHead(204, { 'cache-control': 'no-store' })
+        return response.end()
+      }
       if (!action && method === 'DELETE') {
         await end(session)
         return json(response, 200, {})
@@ -265,7 +290,7 @@ export function createMobileHost(config = {}) {
 
   const timer = setInterval(() => {
     for (const session of sessions.values()) {
-      if (!session.activeStream && Date.now() - session.touched > 30000) void end(session).catch(() => {})
+      if (Date.now() - session.touched >= SESSION_TIMEOUT) void end(session).catch(() => {})
     }
   }, 5000)
   timer.unref()
@@ -273,11 +298,14 @@ export function createMobileHost(config = {}) {
   return {
     handler,
     async close() {
+      closing = true
       clearInterval(timer)
-      for (const [deviceId, controller] of reserved) {
-        if (![...sessions.values()].some(session => session.device.id === deviceId)) controller.abort()
-      }
-      await Promise.allSettled([setup.close(), ...[...sessions.values()].map(end)])
+      const releases = [...reserved.values()].map(({ abort, opened, session }) => {
+        if (session) return end(session)
+        abort.abort()
+        return opened
+      })
+      await Promise.allSettled([setup.close(), ...releases])
     },
   }
 }

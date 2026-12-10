@@ -102,6 +102,8 @@ export const style = `
 
 .mdp-device-menu[role=menu] {
   --dsh-menu-row-height: 50px;
+  --dsw-menu-surface-fill: var(--dsw-alias-bg-layer-2);
+  --dsw-menu-backdrop-filter: none;
   width: min(320px, calc(100vw - 24px));
   min-width: 0;
   max-width: calc(100vw - 24px);

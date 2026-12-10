@@ -9,6 +9,7 @@ import { AnnotationPopup } from './annotation-popup.jsx'
 import { drawMarkers, pointOnFrame, unrotate } from './geometry.js'
 import { hidUsage, inputQueue } from './input.js'
 import { androidLayout, hitLayout, layoutTitle, matchesFrozenFrame, parentElement } from './layout.js'
+import { PreviewGlyph } from './preview-glyph.jsx'
 import { style } from './style.js'
 import { monitorVideo } from './video.js'
 
@@ -65,7 +66,7 @@ function DevicePicker({ devices, selected, choice, connectedId, disabled, markin
     const state = deviceStatus(device, connectedId)
     return { id: device.id, disabled: device.state !== 'device',
       label: <span className="mdp-device-option" data-current={device.id === choice}>
-        <span className="mdp-option-icon" aria-hidden="true"><IconScreenshotOutlineRegular size={16} /></span>
+        <span className="mdp-option-icon"><PreviewGlyph size={17} /></span>
         <span className="mdp-option-name">{device.name}</span>
         <span className="mdp-option-detail">{deviceDetail(device, devices)}</span>
         {state && <span className="mdp-option-state" data-state={state.state}>
@@ -83,7 +84,7 @@ function DevicePicker({ devices, selected, choice, connectedId, disabled, markin
       aria-haspopup="menu" aria-expanded={open && !disabled} disabled={disabled}
       title={marking ? '返回预览后可切换手机' : undefined}
       onClick={() => setOpen(!open)}>
-      <span className="mdp-device-icon" aria-hidden="true"><IconScreenshotOutlineRegular size={17} /></span>
+      <span className="mdp-device-icon"><PreviewGlyph size={19} /></span>
       <span className="mdp-device-info">
         <span className="mdp-device-name">{title}</span>
         {details && <span className="mdp-device-detail">
@@ -644,7 +645,7 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
         <div className="mdp-stage" aria-busy={pending}>
           {!ready && <div className="mdp-placeholder">
             <div className="mdp-placeholder-icon">{pending ? <StateDot state="ongoing" size={21} /> :
-              <IconScreenshotOutlineRegular size={23} />}</div>
+              <PreviewGlyph size={24} />}</div>
             <strong>{pending ? '正在连接手机' : inventory.devices.length ? '预览手机画面' : '尚未检测到手机'}</strong>
             {pending ? <span>正在等待画面…</span> : selected?.state === 'device' ? <div className="mdp-connect-actions">
               <Button size="sm" variant="primary" aria-label="连接" onClick={() => connect(selected)}>连接手机</Button>
@@ -752,7 +753,7 @@ export function apply(ctx) {
 
   function PreviewShortcut({ sessionId }) {
     useOpenPreviewOnce(sessionId)
-    return <ToolButton label="设备预览" icon={<IconScreenshotOutlineRegular size={15} />} onClick={openPreview} />
+    return <ToolButton label="设备预览" icon={<PreviewGlyph size={16} />} onClick={openPreview} />
   }
 
   function DeviceButton({ sessionId, inputActions }) {
@@ -762,7 +763,7 @@ export function apply(ctx) {
       editors.set(sessionId, inputActions)
       return () => { if (editors.get(sessionId) === inputActions) editors.delete(sessionId) }
     }, [sessionId, inputActions])
-    return <Button size="sm" className="mdp-composer-button" icon={<IconScreenshotOutlineRegular size={15} />}
+    return <Button size="sm" className="mdp-composer-button" icon={<PreviewGlyph size={16} />}
       title="打开设备预览" onClick={openPreview}>设备预览</Button>
   }
   ctx.effect(() => {
@@ -773,7 +774,9 @@ export function apply(ctx) {
   })
   ctx.effect(() => ctx.sidebarRightTabs.register({
     id: PACKAGE, kind: KIND, keepMounted: true, title: () => '设备预览',
-    guide: [{ id: 'open', order: 45, title: () => '设备预览', description: () => '连接、操作和标注手机画面' }],
+    guide: [{ id: 'open', order: 45, title: () => '设备预览', description: () => '连接、操作和标注手机画面',
+      icon: props => <PreviewGlyph {...props} accent />,
+    }],
   }))
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register(
     { name: 'sidebar.right.pane.tab', key: PACKAGE }, props => <Panel {...props} ctx={ctx} editors={editors} />,
@@ -781,7 +784,7 @@ export function apply(ctx) {
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register(
     { name: 'sidebar.right.pane.tab.title', key: PACKAGE }, function PreviewTitle({ useTabInfo }) {
       const { tab } = useTabInfo()
-      return <><IconScreenshotOutlineRegular size={15} className="mdp-title-icon" />{tab.title}</>
+      return <><PreviewGlyph size={16} className="mdp-title-icon" />{tab.title}</>
     },
   )))
   ctx.effect(() => ctx.slots.inject('conversation.input.left', () => ctx.slots.register(

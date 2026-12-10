@@ -1,4 +1,6 @@
 export const style = `
+[data-mobile-preview-glyph][data-accent] { color: light-dark(#087e70, #69d8c2); }
+
 .mdp-panel {
   --mdp-base: var(--dsw-alias-bg-base);
   --mdp-layer: var(--dsw-alias-bg-layer-1);

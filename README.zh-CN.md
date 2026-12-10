@@ -1,8 +1,8 @@
-# Mobile Dev Preview
+# 移动设备预览
 
 [English](README.md) · 简体中文
 
-Mobile Dev Preview 是 DeepSeek Harness 的右侧栏插件。连接手机或启动本机模拟器后，可以在右栏查看画面，并将带编号的截图和备注加入当前会话草稿。
+移动设备预览（Mobile Dev Preview）是 DeepSeek Harness 的右侧栏插件。连接手机或启动本机模拟器后，可以在右栏查看画面，并将带编号的截图和备注加入当前会话草稿。
 
 ![在浅色模式的 Harness 右侧栏标注 Android 路线卡片，输入框已收到截图和备注引用](assets/screenshots/demo-in-dsh-light.png)
 

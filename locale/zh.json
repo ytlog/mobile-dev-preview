@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "设备预览",
-    "description": "在侧栏预览和操作手机，把带备注的截图加入会话草稿。",
+    "title": "移动设备预览",
+    "description": "在右侧栏预览 Android 和 iOS 画面，操作兼容设备，并将截图和标注加入会话草稿。",
     "detail": "README.zh-CN.md"
   }
 }

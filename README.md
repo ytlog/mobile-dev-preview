@@ -12,10 +12,10 @@ npm run test
 npm pack
 ```
 
-在 Harness 的「插件」里安装生成的 `dsh-mobile-dev-preview-0.7.2.tgz`。也可以用当前 Harness 的 CLI 安装到对应 profile：
+在 Harness 的「插件」里安装生成的 `dsh-mobile-dev-preview-0.7.3.tgz`。也可以用当前 Harness 的 CLI 安装到对应 profile：
 
 ```sh
-dsh plugin --profile desktop add /absolute/path/dsh-mobile-dev-preview-0.7.2.tgz
+dsh plugin --profile desktop add /absolute/path/dsh-mobile-dev-preview-0.7.3.tgz
 ```
 
 官方桌面版使用内置 CLI。用本地 Web UI 开发时把 profile 改为 `web`。安装后重新加载界面。首次打开对话时，空白右栏会直接显示设备预览。也可以点击聊天标题栏或输入工具栏的「设备预览」打开。
@@ -23,6 +23,8 @@ dsh plugin --profile desktop add /absolute/path/dsh-mobile-dev-preview-0.7.2.tgz
 首次打开「设备预览」会检查本机环境。缺少 Android 预览依赖时会展开「环境配置」，也可从预览工具栏随时手动打开。macOS 和 Windows 可自动安装 Android SDK Platform-Tools 和兼容的 scrcpy 服务端。iPhone 选项可使用本机 Python 或 uv 单独安装 pymobiledevice3。首次下载由用户从面板发起，工具存放在 Harness 数据目录下的 `mobile-dev-preview/tools`，现有 SDK 和系统 PATH 延用原配置。USB 调试、iPhone 信任配对、开发者模式及 Windows 驱动需要按面板上的步骤完成。FFmpeg 和旧版 iPhone 截图工具有独立的手动配置说明。
 
 用预览窗口顶部的列表选择手机，点击「连接」。已有画面时，在列表选择另一台已授权的手机即可切换。标注期间先返回预览，再切换手机。
+
+在支持操作的设备上，直接点击画面可点按，按住拖动可滑动。「操作」提供主屏幕和设备支持的键盘或文字输入。「标注」会冻结画面，点击或拖动用于选区。
 
 收起预览或切到其他会话时，插件会释放手机连接，回到同一预览面板时尝试自动恢复。要把手机画面切到新窗口，在新窗口点击「连接手机」。
 
@@ -62,7 +64,7 @@ ADB 和 scrcpy 使用已有安装。Windows 的 `scrcpy-server` 可放在 scrcpy
 | `DSH_MOBILE_TOOLS_DIR` | 可选的插件私有工具目录 |
 | `DSH_MOBILE_WDA_TARGETS` | 可选 JSON，以 UDID 映射已有的本机 WDA 会话，如 `{"DEVICE-UDID":{"url":"http://127.0.0.1:8100","sessionId":"SESSION-ID"}}` |
 
-设备列表绑定 serial / UDID。插件只移除自己创建的 ADB 转发或采集进程。WDA 继续由启动它的工具管理。各路画面先留在本机，用户点击「加入草稿」时，选定的 PNG 才进入 Harness 草稿。通过「操作」与「标注」切换鼠标用途。
+设备列表绑定 serial / UDID。插件只移除自己创建的 ADB 转发或采集进程。WDA 继续由启动它的工具管理。各路画面先留在本机，用户点击「加入草稿」时，选定的 PNG 才进入 Harness 草稿。
 
 ## 验证
 

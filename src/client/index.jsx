@@ -567,31 +567,32 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
   }
 
   function down(event) {
-    if (!ready || event.button !== 0 || (mode !== 'control' && mode !== 'mark')) return
-    if (mode === 'mark' && pendingMark) return
-    if (mode === 'control' && !geometry.current.valid) return
+    if (!ready || event.button !== 0) return
+    const queue = operation.current?.queue
+    if (marking && (pendingMark || tentative.current)) return
+    if (!marking && (!canTouch || !queue || !geometry.current.valid || pointer.current)) return
     const rect = canvas.current.getBoundingClientRect()
     const point = currentPoint(event, false, rect)
     if (!point) return
     event.preventDefault()
-    event.currentTarget.focus()
+    event.currentTarget.focus({ preventScroll: true })
     event.currentTarget.setPointerCapture(event.pointerId)
-    if (mode === 'mark') {
+    if (marking) {
       const element = snapAt(event, point, rect)
       setHovered(element)
       tentative.current = { id: event.pointerId, start: point, end: point,
         x: event.clientX, y: event.clientY, dragging: false, element }
-    } else if (!pointer.current) {
+    } else {
       const input = touch(point, 'down')
       pointer.current = { id: event.pointerId, input }
-      operation.current?.queue?.push(input)
+      queue.push(input)
     }
   }
 
   function move(event) {
-    if (mode === 'preview' || mode === 'mark' && pendingMark) return
+    if (pendingMark || (!marking && pointer.current?.id !== event.pointerId)) return
     const rect = canvas.current.getBoundingClientRect()
-    if (mode === 'mark') {
+    if (marking) {
       const mark = tentative.current
       if (mark?.id === event.pointerId) {
         const point = currentPoint(event, true, rect)
@@ -605,7 +606,7 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
       } else {
         setHovered(snapAt(event, currentPoint(event, false, rect), rect))
       }
-    } else if (mode === 'control' && pointer.current?.id === event.pointerId) {
+    } else {
       const point = currentPoint(event, true, rect)
       if (!point) return
       const input = touch(point, 'move')
@@ -738,6 +739,7 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
   const selected = inventory.devices.find(device => device.id === choice)
   const canControl = ready && !!connected && connected.mode !== 'snapshot'
   const marking = mode === 'mark'
+  const canTouch = canControl && !marking
   const still = ['snapshot', 'wda'].includes(connected?.mode)
   const pending = busy || (!!connected && !ready)
   const activity = marking ? '已冻结' : pending ? '连接中' : connected && ready ? (still ? '截图预览' : '实时预览') : ''
@@ -811,8 +813,9 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
             </div> : <span>请通过 USB 连接、解锁手机并授权</span>}
           </div>}
           <div className="mdp-frame" hidden={!ready}>
-            <canvas ref={canvas} className="mdp-surface" data-mode={mode}
+            <canvas ref={canvas} className="mdp-surface" data-mode={mode} data-interactive={canTouch}
               tabIndex={0} aria-label="手机画面" onPointerDown={down} onPointerMove={move}
+              aria-description={canTouch ? '点击或拖动画面可操作手机' : undefined}
               onPointerLeave={() => { if (marking) setHovered(null) }}
               onPointerUp={event => up(event)} onPointerCancel={event => up(event, true)}
               onLostPointerCapture={event => up(event, true)} onKeyDown={event => keyboard(event, true)}

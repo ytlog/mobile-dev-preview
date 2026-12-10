@@ -376,7 +376,7 @@ button.mdp-composer-button {
 }
 
 .mdp-surface[data-mode=mark] { cursor: crosshair; }
-.mdp-surface[data-mode=control] { cursor: pointer; }
+.mdp-surface[data-interactive=true] { cursor: pointer; }
 .mdp-surface:focus-visible {
   outline: 1px solid var(--mdp-accent);
   outline-offset: 3px;

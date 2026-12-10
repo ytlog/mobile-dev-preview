@@ -27,24 +27,29 @@ export function drawMarkers(canvas, frame, annotations, outline = {}) {
   if (canvas.height !== height) canvas.height = height
   context.drawImage(frame, 0, 0)
   const unit = Math.max(2, Math.min(width, height) / 160)
+  const accent = outline.accent || '#3d60d4'
+  const marker = '#3150b8'
   context.save()
-  const outlineElement = node => {
-    const left = node.start.x * width
-    const top = node.start.y * height
-    const w = (node.end.x - node.start.x) * width
-    const h = (node.end.y - node.start.y) * height
-    context.strokeRect(left, top, w, h)
-    if (node === outline.highlight) context.fillRect(left, top, w, h)
-  }
+  const bounds = node => [node.start.x * width, node.start.y * height,
+    (node.end.x - node.start.x) * width, (node.end.y - node.start.y) * height]
   context.lineWidth = unit / 2
-  context.strokeStyle = '#6bc9ff80'
-  outline.nodes?.forEach(outlineElement)
+  context.strokeStyle = accent
+  context.globalAlpha = 0.5
+  outline.nodes?.forEach(node => context.strokeRect(...bounds(node)))
   if (outline.highlight) {
-    context.fillStyle = '#4cb8ff2b'
-    context.strokeStyle = '#83dcff'
-    context.lineWidth = unit * 1.15
-    outlineElement(outline.highlight)
+    const rect = bounds(outline.highlight)
+    context.globalAlpha = 0.18
+    context.fillStyle = accent
+    context.fillRect(...rect)
+    context.globalAlpha = 0.95
+    context.lineWidth = unit * 1.25
+    context.strokeStyle = '#fff'
+    context.strokeRect(...rect)
+    context.lineWidth = unit * 0.85
+    context.strokeStyle = accent
+    context.strokeRect(...rect)
   }
+  context.globalAlpha = 1
   context.lineWidth = unit
   context.font = 'bold ' + (unit * 3.6) + 'px sans-serif'
   context.textAlign = 'center'
@@ -58,14 +63,14 @@ export function drawMarkers(canvas, frame, annotations, outline = {}) {
     context.strokeStyle = '#fff'
     if (w > unit * 2 || h > unit * 2) {
       context.strokeRect(left, top, w, h)
-      context.strokeStyle = '#f05038'
+      context.strokeStyle = marker
       context.strokeRect(left + unit / 2, top + unit / 2, w, h)
     }
     const x = Math.min(width - radius, Math.max(radius, left))
     const y = Math.min(height - radius, Math.max(radius, top))
     context.beginPath()
     context.arc(x, y, radius, 0, 2 * Math.PI)
-    context.fillStyle = '#bf3827'
+    context.fillStyle = marker
     context.fill()
     context.strokeStyle = '#fff'
     context.stroke()

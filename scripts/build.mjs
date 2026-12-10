@@ -11,7 +11,7 @@ const result = await build({
   format: 'cjs',
   platform: 'browser',
   target: 'es2022',
-  external: ['react'],
+  external: manifest.dsh.client.external,
 })
 await mkdir(new URL('dist/', root), { recursive: true })
 const source = result.outputFiles[0].text

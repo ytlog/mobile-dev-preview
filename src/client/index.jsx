@@ -1,4 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
+import {
+  Button, Input, Menu, StateDot, Tooltip,
+  IconChevronDownOutlineRegular, IconChevronLeftOutlineRegular, IconCopyOutlineRegular,
+  IconCursorOutlineRegular, IconDownloadOutlineRegular, IconEditOutlineRegular, IconLayersOutlineRegular,
+  IconRefreshOutlineRegular, IconScreenshotOutlineRegular, IconTrashOutlineRegular, IconWarningOutlineRegular,
+} from '@deepseek-ai/dsh-client-ui-primitives'
 import { drawMarkers, pointOnFrame, unrotate } from './geometry.js'
 import { hidUsage, inputQueue } from './input.js'
 import { androidLayout, hitLayout, layoutTitle, matchesFrozenFrame, parentElement } from './layout.js'
@@ -33,12 +39,33 @@ function deviceLabel(device, devices) {
   const platform = device.platform === 'android' ? 'Android' : 'iOS'
   const duplicate = devices.some(other => other.id !== device.id &&
     other.platform === device.platform && other.name === device.name)
-  return [platform, device.name, device.version, duplicate ? device.serial.slice(-6) : null,
-    device.state === 'device' ? null : device.state].filter(Boolean).join(' · ')
+  const state = { unauthorized: '待授权', offline: '离线' }[device.state]
+  return [device.name, platform, device.version, duplicate ? device.serial.slice(-6) : null,
+    device.state === 'device' ? null : state || '未就绪'].filter(Boolean).join(' · ')
 }
 
-function Button({ primary, children, type = 'button', ...props }) {
-  return <button type={type} className={'mdp-button' + (primary ? ' mdp-primary' : '')} {...props}>{children}</button>
+function ToolButton({ label, icon, ...props }) {
+  return <Tooltip label={label} side="bottom" delayMs={450} portal>
+    <Button size="sm" className="mdp-icon-button" aria-label={label} icon={icon} {...props} />
+  </Tooltip>
+}
+
+function DevicePicker({ devices, selected, choice, disabled, marking, onSelect }) {
+  const [open, setOpen] = useState(false)
+  const anchor = useRef(null)
+  const label = selected ? deviceLabel(selected, devices) : choice ? '手机已断开' : '选择手机'
+  return <Menu className="mdp-device-picker" open={open && !disabled} onClose={() => setOpen(false)}
+    onSelect={id => { setOpen(false); onSelect(id) }} selectedId={choice} anchorRef={anchor}
+    portal autoFocus compact maxVisibleRows={8}
+    items={devices.map(device => ({ id: device.id, label: deviceLabel(device, devices), disabled: device.state !== 'device' }))}
+    anchor={<Button ref={anchor} size="sm" variant="outline" className="mdp-device-trigger"
+      aria-label="选择手机" aria-description={selected ? label : undefined}
+      aria-haspopup="menu" aria-expanded={open && !disabled} disabled={disabled}
+      title={marking ? '返回预览后可切换手机' : label}
+      onClick={() => setOpen(!open)}>
+      <span className="mdp-device-label">{label}</span>
+      <IconChevronDownOutlineRegular size={14} />
+    </Button>} />
 }
 
 function annotationText(device, annotations) {
@@ -222,8 +249,7 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
         if (operation.current === current) setError(failure.message)
       })
       setConnected({ device, ...info })
-      notice(info.mode === 'snapshot' ? '已连接 · 单张截图' :
-        info.mode === 'wda' ? '已连接 · WDA 截图与触控' : '已连接 · 正在接收画面')
+      notice('')
       if (info.mode === 'snapshot' || info.mode === 'wda') {
         await grab(info)
       } else {
@@ -307,7 +333,7 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     setHovered(null)
     setLayoutStatus('')
     setMode('mark')
-    notice('画面已冻结。点击或拖框添加注释。')
+    notice('')
     if (connected.layout) void readLayout(connected, image)
   }
 
@@ -353,6 +379,7 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     drawMarkers(canvas.current, frozen.current, mark?.dragging ? [...marks, mark] : marks, {
       nodes: showGrid ? layout : undefined,
       highlight: hovered,
+      accent: getComputedStyle(canvas.current).color,
     })
   }
 
@@ -487,89 +514,112 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
 
   const selected = inventory.devices.find(device => device.id === choice)
   const canControl = ready && !!connected && connected.mode !== 'snapshot'
+  const marking = mode === 'mark'
+  const still = ['snapshot', 'wda'].includes(connected?.mode)
+  const pending = busy || (!!connected && !ready)
   return <section className="mdp-panel" aria-label="设备预览">
-    <div className="mdp-row">
-      <select className="mdp-select" aria-label="选择手机" value={choice}
-        disabled={busy || mode === 'mark' || (!choice && !inventory.devices.length)}
-        title={mode === 'mark' ? '返回预览后可切换手机' : undefined}
-        onChange={event => {
-          const next = inventory.devices.find(device => device.id === event.target.value)
+    <div className="mdp-toolbar">
+      <DevicePicker devices={inventory.devices} selected={selected} choice={choice} marking={marking}
+        disabled={busy || marking || !inventory.devices.length}
+        onSelect={id => {
+          const next = inventory.devices.find(device => device.id === id)
           if (!next) return
           setChoice(next.id)
           if (connected && connected.device.id !== next.id) void connect(next)
-        }}>
-        <option value="" disabled>选择手机</option>
-        {choice && !selected && <option value={choice} disabled>手机已断开</option>}
-        {inventory.devices.map(device => <option key={device.id} value={device.id} disabled={device.state !== 'device'}>
-          {deviceLabel(device, inventory.devices)}
-        </option>)}
-      </select>
-      <Button disabled={busy} onClick={() => refresh()}>刷新</Button>
-      {connected ? <Button disabled={busy} onClick={async () => { await stop(); notice('已断开设备') }}>断开</Button>
-        : <Button primary disabled={selected?.state !== 'device' || busy || mode === 'mark'}
-            onClick={() => connect(selected)}>连接</Button>}
+        }} />
+      <ToolButton label="刷新" icon={<IconRefreshOutlineRegular size={15} />} disabled={busy} onClick={() => refresh()} />
+      {connected ? <Button size="sm" disabled={busy}
+        onClick={async () => { await stop(); notice('已断开设备') }}>断开</Button>
+        : <Button size="sm" variant="primary" disabled={selected?.state !== 'device' || busy || marking}
+          onClick={() => connect(selected)}>连接</Button>}
     </div>
-    <div className="mdp-row" aria-label="预览操作">
-      {mode === 'mark' ? <Button onClick={showLive}>返回预览</Button> : <>
-        <Button disabled={!canControl} aria-pressed={mode === 'control'} onClick={() => {
-          releaseInput()
-          setMode(mode === 'control' ? 'preview' : 'control')
-          canvas.current?.focus()
-        }}>操作设备</Button>
-        <Button disabled={!ready || !connected} onClick={freeze}>标注当前画面</Button>
-        {['snapshot', 'wda'].includes(connected?.mode) && <Button onClick={() => grab()}>更新截图</Button>}
-        {mode === 'control' && <Button onClick={() => operation.current?.queue?.push({ kind: 'key', key: 'Home' })}>主屏幕</Button>}
-      </>}
-      {!connected && mode !== 'mark' && selected?.platform === 'ios' && inventory.tools.goIos &&
-        <Button onClick={() => connect(selected, true)} disabled={busy}>仅截图</Button>}
-      {mode === 'mark' && !!layout.length &&
-        <Button aria-pressed={showGrid} onClick={() => setShowGrid(!showGrid)}>布局网格</Button>}
-    </div>
-    {mode === 'mark' && layoutStatus && <div className="mdp-status" role="status">{layoutStatus}</div>}
-    {mode === 'mark' && !!layout.length && <div className="mdp-layout-hint" title={layoutTitle(hovered)}>
-      {hovered ? layoutTitle(hovered) : '点击吸附 · Alt/Option 选父级 · 拖动自由框选'}
+    {(connected || marking || (selected?.platform === 'ios' && inventory.tools.goIos)) &&
+      <div className="mdp-actionbar" aria-label="预览操作">
+        {marking ? <>
+          <Button size="sm" icon={<IconChevronLeftOutlineRegular size={15} />} onClick={showLive}>返回预览</Button>
+          {!!layout.length && <Button size="sm" icon={<IconLayersOutlineRegular size={15} />}
+            aria-pressed={showGrid} onClick={() => setShowGrid(!showGrid)}>布局网格</Button>}
+        </> : connected ? <>
+          <Button size="sm" icon={<IconCursorOutlineRegular size={15} />} disabled={!canControl}
+            aria-pressed={mode === 'control'} onClick={() => {
+              releaseInput()
+              setMode(mode === 'control' ? 'preview' : 'control')
+              canvas.current?.focus()
+            }}>操作设备</Button>
+          <Button size="sm" icon={<IconEditOutlineRegular size={15} />} aria-label="标注当前画面"
+            disabled={!ready} onClick={freeze}>标注</Button>
+          {still && <ToolButton label="更新截图" icon={<IconRefreshOutlineRegular size={15} />} onClick={() => grab()} />}
+          {mode === 'control' && <Button size="sm"
+            onClick={() => operation.current?.queue?.push({ kind: 'key', key: 'Home' })}>主屏幕</Button>}
+        </> : <Button size="sm" icon={<IconScreenshotOutlineRegular size={15} />}
+          onClick={() => connect(selected, true)} disabled={busy || selected.state !== 'device'}>仅截图</Button>}
+      </div>}
+    {!!(error || inventory.errors.length) && <div className="mdp-feedback" role="alert">
+      <IconWarningOutlineRegular size={15} />
+      <span>{[error, ...inventory.errors].filter(Boolean).join('\n')}</span>
     </div>}
-    <div className="mdp-stage">
-      {!ready && <span className="mdp-placeholder">{busy || connected ? '等待设备画面…' : '连接设备后显示画面'}</span>}
-      <canvas ref={canvas} className="mdp-surface" data-mode={mode} style={{ display: ready ? 'block' : 'none' }}
-        tabIndex={0} aria-label="手机画面" onPointerDown={down} onPointerMove={move}
-        onPointerLeave={() => { if (mode === 'mark') setHovered(null) }}
-        onPointerUp={event => up(event)} onPointerCancel={event => up(event, true)}
-        onLostPointerCapture={event => up(event, true)} onKeyDown={event => keyboard(event, true)}
-        onKeyUp={event => keyboard(event, false)} onBlur={releaseInput} />
+    <div className="mdp-content" data-marking={marking}>
+      {marking && <div className="mdp-mark-guide">
+        {layoutStatus && <div className="mdp-status" role="status">{layoutStatus}</div>}
+        {!!layout.length && <div className="mdp-layout-hint" title={layoutTitle(hovered)}>
+          {hovered ? layoutTitle(hovered) : '点击吸附 · Option / Alt 选父级 · 拖动框选'}
+        </div>}
+        {!layout.length && !layoutStatus && <div className="mdp-layout-hint">点击打点或拖动框选</div>}
+      </div>}
+      <div className="mdp-stage" aria-busy={pending}>
+        {!ready && <div className="mdp-placeholder">
+          {pending ? <StateDot state="ongoing" size={18} /> :
+            <IconScreenshotOutlineRegular size={24} />}
+          <span>{pending ? '等待设备画面…' : inventory.devices.length ? '连接设备以预览画面' : '尚未检测到手机'}</span>
+          {!pending && !inventory.devices.length && <small>请通过 USB 连接、解锁手机并授权</small>}
+        </div>}
+        <canvas ref={canvas} className="mdp-surface" data-mode={mode} hidden={!ready}
+          tabIndex={0} aria-label="手机画面" onPointerDown={down} onPointerMove={move}
+          onPointerLeave={() => { if (marking) setHovered(null) }}
+          onPointerUp={event => up(event)} onPointerCancel={event => up(event, true)}
+          onLostPointerCapture={event => up(event, true)} onKeyDown={event => keyboard(event, true)}
+          onKeyUp={event => keyboard(event, false)} onBlur={releaseInput} />
+      </div>
+      {marking && !!marks.length && <ol className="mdp-annotations" aria-label="标注列表">
+        {marks.map((mark, index) => <li className="mdp-annotation" key={index}>
+          <span className="mdp-marker" aria-hidden="true">{index + 1}</span>
+          <div className="mdp-annotation-body">
+            {mark.element && <div className="mdp-layout-hint" title={layoutTitle(mark.element)}>{layoutTitle(mark.element)}</div>}
+            <textarea className="mdp-note" aria-label={'标注 ' + (index + 1)} placeholder="描述现象或预期效果"
+              value={mark.note} onChange={event => setMarks(marks.map((item, i) =>
+                i === index ? { ...item, note: event.target.value } : item))} />
+          </div>
+          <ToolButton label={'删除标注 ' + (index + 1)} icon={<IconTrashOutlineRegular size={15} />}
+            onClick={() => setMarks(marks.filter((_, i) => i !== index))} />
+        </li>)}
+      </ol>}
     </div>
-    {mode === 'control' && connected?.mode === 'scrcpy' && <form className="mdp-row" onSubmit={event => {
+    {mode === 'control' && connected?.mode === 'scrcpy' && <form className="mdp-textbar" onSubmit={event => {
       event.preventDefault()
       if (!text) return
       operation.current?.queue?.push({ kind: 'text', text })
       setText('')
       canvas.current?.focus()
     }}>
-      <input className="mdp-text" aria-label="输入到 Android" placeholder="向当前输入框粘贴文字"
+      <Input className="mdp-text" aria-label="输入到 Android" placeholder="向当前输入框粘贴文字"
         value={text} onChange={event => setText(event.target.value)} maxLength={1000} />
-      <Button type="submit" disabled={!text}>发送文字</Button>
+      <Button size="sm" type="submit" disabled={!text}>发送文字</Button>
     </form>}
-    {mode === 'mark' && <>
-      {marks.map((mark, index) => <div className="mdp-annotation" key={index}>
-        <span className="mdp-marker">{index + 1}</span>
-        <div className="mdp-annotation-body">
-          {mark.element && <div className="mdp-layout-hint" title={layoutTitle(mark.element)}>{layoutTitle(mark.element)}</div>}
-          <textarea className="mdp-note" aria-label={'标注 ' + (index + 1)} placeholder="描述现象或预期效果"
-            value={mark.note} onChange={event => setMarks(marks.map((item, i) => i === index ? { ...item, note: event.target.value } : item))}/>
-        </div>
-        <Button aria-label={'删除标注 ' + (index + 1)} onClick={() => setMarks(marks.filter((_, i) => i !== index))}>删除</Button>
-      </div>)}
-      <div className="mdp-row">
-        <Button primary onClick={() => sendAnnotation('draft')}>加入对话</Button>
-        <Button onClick={() => sendAnnotation('export')}>导出 PNG</Button>
-        <Button onClick={() => sendAnnotation('copy')}>复制注释</Button>
+    {marking && <div className="mdp-footer">
+      <div className="mdp-footer-actions">
+        <ToolButton label="导出 PNG" icon={<IconDownloadOutlineRegular size={15} />}
+          onClick={() => sendAnnotation('export')} />
+        <ToolButton label="复制注释" icon={<IconCopyOutlineRegular size={15} />}
+          onClick={() => sendAnnotation('copy')} />
+        <Button size="sm" variant="primary" onClick={() => sendAnnotation('draft')}>加入对话</Button>
       </div>
-    </>}
-    {status && <div className="mdp-status" role="status">{status}</div>}
-    {error && <div className="mdp-error" role="alert">{error}</div>}
-    {inventory.errors.map(message => <div className="mdp-error" key={message}>{message}</div>)}
-    {!inventory.devices.length && !inventory.errors.length &&
-      <div className="mdp-status">请连接 USB、解锁设备并授权。iPhone 需要桌面端 pymobiledevice3。</div>}
+      {status && <p className="mdp-status" role="status">{status}</p>}
+    </div>}
+    {!marking && (status || (connected && ready)) &&
+      <div className="mdp-preview-status mdp-status" role="status">
+        <StateDot state={pending ? 'ongoing' : connected && !still ? 'done' : 'idle'} size={pending ? 12 : 6} />
+        <span>{status || (still ? '截图预览' : '实时预览')}</span>
+      </div>}
   </section>
 }
 
@@ -602,7 +652,7 @@ export function apply(ctx) {
 
   function PreviewShortcut({ sessionId }) {
     useOpenPreviewOnce(sessionId)
-    return <button type="button" className="mdp-shortcut" onClick={openPreview}>设备预览</button>
+    return <ToolButton label="设备预览" icon={<IconScreenshotOutlineRegular size={15} />} onClick={openPreview} />
   }
 
   function DeviceButton({ sessionId, inputActions }) {
@@ -612,7 +662,8 @@ export function apply(ctx) {
       editors.set(sessionId, inputActions)
       return () => { if (editors.get(sessionId) === inputActions) editors.delete(sessionId) }
     }, [sessionId, inputActions])
-    return <button type="button" className="mdp-shortcut" title="打开设备预览" onClick={openPreview}>设备预览</button>
+    return <Button size="sm" className="mdp-composer-button" icon={<IconScreenshotOutlineRegular size={15} />}
+      title="打开设备预览" onClick={openPreview}>设备预览</Button>
   }
   ctx.effect(() => {
     const stylesheet = document.createElement('style')
@@ -626,6 +677,12 @@ export function apply(ctx) {
   }))
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register(
     { name: 'sidebar.right.pane.tab', key: PACKAGE }, props => <Panel {...props} ctx={ctx} editors={editors} />,
+  )))
+  ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register(
+    { name: 'sidebar.right.pane.tab.title', key: PACKAGE }, function PreviewTitle({ useTabInfo }) {
+      const { tab } = useTabInfo()
+      return <><IconScreenshotOutlineRegular size={15} className="mdp-title-icon" />{tab.title}</>
+    },
   )))
   ctx.effect(() => ctx.slots.inject('conversation.input.left', () => ctx.slots.register(
     { name: 'conversation.input.left', id: PACKAGE }, DeviceButton,

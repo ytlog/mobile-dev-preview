@@ -12,10 +12,10 @@ npm run test
 npm pack
 ```
 
-在 Harness 的「插件」里安装生成的 `dsh-mobile-dev-preview-0.3.0.tgz`。也可以用当前 Harness 的 CLI 安装到对应 profile：
+在 Harness 的「插件」里安装生成的 `dsh-mobile-dev-preview-0.4.0.tgz`。也可以用当前 Harness 的 CLI 安装到对应 profile：
 
 ```sh
-dsh plugin --profile desktop add /absolute/path/dsh-mobile-dev-preview-0.3.0.tgz
+dsh plugin --profile desktop add /absolute/path/dsh-mobile-dev-preview-0.4.0.tgz
 ```
 
 官方桌面版使用内置 CLI。用本地 Web UI 开发时把 profile 改为 `web`。安装后重新加载界面。首次打开对话时，空白右栏会直接显示设备预览。也可以点击聊天标题栏或输入工具栏的「设备预览」打开。

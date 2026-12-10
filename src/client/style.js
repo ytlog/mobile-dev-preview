@@ -258,20 +258,27 @@ button.mdp-composer-button {
   gap: 8px;
 }
 
-.mdp-file-folder {
+.mdp-files .mdp-file-label {
+  display: flex;
   flex: 1;
   min-width: 0;
+  align-items: center;
   justify-content: flex-start;
+  gap: 6px;
+  padding-inline: 8px;
+  font: var(--dsw-font-xxs-12);
+  text-align: start;
 }
 
-.mdp-file-folder span, .mdp-file-name {
+.mdp-file-label > svg, .mdp-file-size { flex: none; }
+
+.mdp-file-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.mdp-file-name { flex: 1; padding-inline-start: 8px; }
 .mdp-files-message {
   display: flex;
   flex: none;

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import {
-  Button, IconChevronLeftOutlineRegular, IconCloseOutlineRegular, IconDownloadOutlineRegular,
+  Button, IconBrowseOutlineRegular, IconChevronLeftOutlineRegular, IconCloseOutlineRegular, IconDownloadOutlineRegular,
   IconFolderOpenOutlineRegular, IconRefreshOutlineRegular, StateDot,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import { downloadBlob } from './capture.js'
@@ -84,11 +84,15 @@ export function DeviceFiles({ session, load, request, onClose }) {
     {notice && <p className="mdp-files-message" role="status">{notice}</p>}
     {result && (result.entries.length ? <ul className="mdp-file-list" aria-label="当前目录">
       {result.entries.map(entry => <li key={entry.name}>
-        {entry.kind === 'folder' ? <Button size="sm" className="mdp-file-folder" disabled={busy}
-          icon={<IconFolderOpenOutlineRegular size={15} />} onClick={() => navigate([...path, entry.name])}>
-          <span title={entry.name}>{entry.name}</span>
-        </Button> : <>
+        {entry.kind === 'folder' ? <Button size="sm" className="mdp-file-label" disabled={busy}
+          onClick={() => navigate([...path, entry.name])}>
+          <IconFolderOpenOutlineRegular size={15} />
           <span className="mdp-file-name" title={entry.name}>{entry.name}</span>
+        </Button> : <>
+          <span className="mdp-file-label">
+            <IconBrowseOutlineRegular size={15} />
+            <span className="mdp-file-name" title={entry.name}>{entry.name}</span>
+          </span>
           <span className="mdp-file-size">{formatSize(entry.bytes)}</span>
           <Button size="sm" className="mdp-icon-button" aria-label={'下载 ' + entry.name}
             disabled={busy || entry.bytes > session.files.maxBytes}

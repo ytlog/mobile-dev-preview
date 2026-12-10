@@ -77,3 +77,5 @@ Windows 上可以把 scrcpy 服务端文件放在 `scrcpy.exe` 旁。macOS 上�
 运行 `npm test` 可验证视频分包、触控坐标和输入、标注同步、WDA 请求及访问限制。macOS 桌面端已用 Android 真机验证。Windows 和 iPhone 真机流程尚待端到端验证。
 
 在目标机上可检查横竖屏、拔插重连、与同一设备上的其他调试工具并行使用，以及引用和截图附件的行为。发送截图前，请在 Harness 中选择支持图像输入的模型。
+
+维护者可以参考[发版指南](docs/releasing.md)生成候选安装包并准备发布。

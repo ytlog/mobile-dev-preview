@@ -77,3 +77,5 @@ The plugin identifies phones by serial number or UDID. It removes its own ADB fo
 Run `npm test` to verify video packet parsing, coordinates and input, annotation synchronization, WDA requests, and access checks. The macOS desktop flow has been tested on a physical Android device. End-to-end testing on Windows and physical iPhones is pending.
 
 When testing a desktop setup, check portrait and landscape orientation, reconnection after unplugging, coexistence with other debugging tools, and quote and image attachment behavior. Choose an image-capable model in Harness when sending screenshots.
+
+For maintainer packaging and distribution steps, see the [release guide (Chinese)](docs/releasing.md).

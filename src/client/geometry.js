@@ -55,22 +55,24 @@ export function drawMarkers(canvas, frame, annotations, outline = {}) {
   context.textAlign = 'center'
   context.textBaseline = 'middle'
   annotations.forEach((annotation, index) => {
+    const active = outline.activeId != null && annotation.id === outline.activeId
     const left = Math.min(annotation.start.x, annotation.end.x) * width
     const top = Math.min(annotation.start.y, annotation.end.y) * height
     const w = Math.abs(annotation.start.x - annotation.end.x) * width
     const h = Math.abs(annotation.start.y - annotation.end.y) * height
-    const radius = unit * 2.55
+    const radius = unit * (active ? 2.9 : 2.55)
+    context.lineWidth = unit * (active ? 1.25 : 1)
     context.strokeStyle = '#fff'
     if (w > unit * 2 || h > unit * 2) {
       context.strokeRect(left, top, w, h)
-      context.strokeStyle = marker
+      context.strokeStyle = active ? accent : marker
       context.strokeRect(left + unit / 2, top + unit / 2, w, h)
     }
     const x = Math.min(width - radius, Math.max(radius, left))
     const y = Math.min(height - radius, Math.max(radius, top))
     context.beginPath()
     context.arc(x, y, radius, 0, 2 * Math.PI)
-    context.fillStyle = marker
+    context.fillStyle = active ? accent : marker
     context.fill()
     context.strokeStyle = '#fff'
     context.stroke()

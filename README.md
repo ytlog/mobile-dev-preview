@@ -12,17 +12,17 @@ npm run test
 npm pack
 ```
 
-在 Harness 的「插件」里安装生成的 `dsh-mobile-dev-preview-0.4.0.tgz`。也可以用当前 Harness 的 CLI 安装到对应 profile：
+在 Harness 的「插件」里安装生成的 `dsh-mobile-dev-preview-0.5.0.tgz`。也可以用当前 Harness 的 CLI 安装到对应 profile：
 
 ```sh
-dsh plugin --profile desktop add /absolute/path/dsh-mobile-dev-preview-0.4.0.tgz
+dsh plugin --profile desktop add /absolute/path/dsh-mobile-dev-preview-0.5.0.tgz
 ```
 
 官方桌面版使用内置 CLI。用本地 Web UI 开发时把 profile 改为 `web`。安装后重新加载界面。首次打开对话时，空白右栏会直接显示设备预览。也可以点击聊天标题栏或输入工具栏的「设备预览」打开。
 
 用预览窗口顶部的列表选择手机，点击「连接」。已有画面时，在列表选择另一台已授权的手机即可切换。标注期间先返回预览，再切换手机。
 
-在 Android 上点击「标注当前画面」时，插件会读取当前页面的系统布局。等布局载入后，悬停可查看控件边界，点击将标注框吸附到控件，按住 Alt/Option 点击选父级。可用「布局网格」显示可选控件的边界。拖动可手动框选，Shift 点击可自由打点。吸附标注加入草稿时会附上控件类型和可用的资源 ID。
+在 Android 上点击「标注」时，插件会读取当前页面的系统布局。等布局载入后，悬停可查看控件边界，点击将标注框吸附到控件，按住 Alt/Option 点击选父级。可用「布局网格」显示可选控件的边界。拖动可手动框选，Shift 点击可自由打点。选中区域后可直接输入备注，点击备注旁的编号可重新高亮对应区域。吸附标注加入草稿时会附上控件类型和可用的资源 ID。
 
 页面持续变化或游戏、Canvas 等只画出画面而未暴露控件层级时，可以继续手动标注。
 

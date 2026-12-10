@@ -1,6 +1,6 @@
 {
   "name": "dsh-mobile-dev-preview",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Preview and control mobile devices and attach marked frames to a DeepSeek Harness conversation",
   "type": "module",
   "main": "./src/host.js",

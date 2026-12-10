@@ -65,9 +65,10 @@ export function parentElement(element) {
   return element
 }
 
-export function layoutTitle(element) {
+export function layoutTitle(element, compact = false) {
   if (!element) return ''
-  return [element.type.split('.').at(-1), element.identifier || element.label].filter(Boolean).join(' · ')
+  const id = compact ? element.identifier?.split('/').at(-1) : element.identifier
+  return [element.type.split('.').at(-1), id || element.label].filter(Boolean).join(' · ')
 }
 
 export function similarPixels(first, second) {

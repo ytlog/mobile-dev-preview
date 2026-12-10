@@ -8,9 +8,9 @@
 
 ## 演示视频
 
-22 秒实录展示 Android 点按和快捷键、截图和录屏、拍照后从「文件」下载 JPEG，以及把 Android 和 iOS 模拟器的标注加入同一会话草稿。录制使用浅色模式，配有中英文字幕。
+28 秒实录演示 Android 点按、静音与电源快捷键，以及截图、录屏和通过「采集 → 设备文件」下载照片。片尾展示如何把 Android 和 iOS 模拟器的标注加入同一会话草稿。录制使用浅色模式，配有中英文字幕。
 
-https://github.com/user-attachments/assets/0b5d0b11-20c7-4fb6-9b41-8575ce6dbc6b
+https://github.com/user-attachments/assets/62eff3ab-4561-4c5e-8373-705690230f1d
 
 [下载 MP4](https://github.com/ytlog/mobile-dev-preview/blob/main/assets/demo/mobile-dev-preview-demo.mp4?raw=true)
 

@@ -8,9 +8,9 @@ Mobile Dev Preview adds a phone preview to the DeepSeek Harness right sidebar. C
 
 ## Demo video
 
-The 22-second demo shows Android touch and keyboard control, PNG capture and screen recording, an Android photo downloaded through Files, and Android and iOS annotations in the same draft. The recording uses light mode, with Chinese and English captions.
+The 28-second demo shows Android touch control and hardware shortcuts for mute and power. It covers screenshots, screen recording, and downloading a photo from **Capture → Device files**, then adds Android and iOS annotations to the same draft. The recording uses light mode. Captions are in Chinese and English.
 
-https://github.com/user-attachments/assets/0b5d0b11-20c7-4fb6-9b41-8575ce6dbc6b
+https://github.com/user-attachments/assets/62eff3ab-4561-4c5e-8373-705690230f1d
 
 [Download the MP4](https://github.com/ytlog/mobile-dev-preview/blob/main/assets/demo/mobile-dev-preview-demo.mp4?raw=true)
 

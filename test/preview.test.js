@@ -12,6 +12,7 @@ import { hitLayout, parentElement, similarPixels } from '../src/client/layout.js
 import { createMobileHost, validateInput } from '../src/host.js'
 import { ByteReader, coreDevicePackets, hevcConfigurationAnnexB, hevcSampleAnnexB } from '../src/packets.js'
 import { startWda, wdaTargets } from '../src/wda.js'
+import { bootedIosSimulators } from '../src/simulator.js'
 
 test('video packets survive fragmented lengths and payloads', async () => {
   const stream = (async function* () {
@@ -24,6 +25,20 @@ test('video packets survive fragmented lengths and payloads', async () => {
     packets.push([packet.type, ...packet.data])
   }
   assert.deepEqual(packets, [[2, 9, 8], [4, 0]])
+})
+
+test('device inventory exposes only booted, available iOS simulators', () => {
+  const udid = '00000000-0000-4000-8000-000000000001'
+  const device = { name: 'Demo iPhone', udid, state: 'Booted', isAvailable: true }
+  assert.deepEqual(bootedIosSimulators({ devices: {
+    'com.apple.CoreSimulator.SimRuntime.iOS-27-2': [
+      device, { ...device, state: 'Shutdown' }, { ...device, isAvailable: false }, { ...device, udid: 'booted' },
+    ],
+    'com.apple.CoreSimulator.SimRuntime.watchOS-27-2': [device],
+  } }), [{
+    id: 'ios-simulator:' + udid, serial: udid, name: 'Demo iPhone 模拟器',
+    version: '27.2', platform: 'ios', simulator: true, state: 'device',
+  }])
 })
 
 test('HEVC fallback preserves parameter sets and all NAL units', () => {

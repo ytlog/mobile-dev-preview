@@ -16,7 +16,7 @@
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json"
   },
-  "files": ["src", "dist/client.js", "cordis.patch.yml", "assets/icon.png", "locale/*.json", "README.md", "README.zh-CN.md", "CHANGELOG.md", "docs/releasing.md"],
+  "files": ["src", "dist/client.js", "cordis.patch.yml", "assets/icon.png", "assets/screenshots/*demo-in-dsh*.png", "locale/*.json", "README.md", "README.zh-CN.md", "CHANGELOG.md", "docs/releasing.md"],
   "engines": { "node": ">=24.9", "dsh": ">=0.2.3-alpha.4 <0.3.0-0" },
   "dsh": {
     "bundle": { "patch": "./cordis.patch.yml" },

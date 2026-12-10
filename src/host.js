@@ -5,6 +5,7 @@ import { androidDevices, startAndroid } from './android.js'
 import { iphoneDevices, iphoneScreenshot, startIphone } from './ios.js'
 import { adbPath, executable, iosTool } from './process.js'
 import { createSetup } from './setup.js'
+import { simulatorDevices, startSimulator } from './simulator.js'
 import { transcodeIphone } from './transcode.js'
 import { startWda, wdaTargets } from './wda.js'
 
@@ -73,7 +74,7 @@ export function createMobileHost(config = {}) {
   let closing = false
 
   async function listDevices() {
-    const results = await Promise.allSettled([androidDevices(config), iphoneDevices(config)])
+    const results = await Promise.allSettled([androidDevices(config), iphoneDevices(config), simulatorDevices()])
     const devices = results.flatMap(result => result.status === 'fulfilled' ? result.value : [])
     for (const serial of Object.keys(config.wdaTargets)) {
       if (!devices.some(device => device.id === 'ios:' + serial)) {
@@ -131,7 +132,7 @@ export function createMobileHost(config = {}) {
     reserved.set(device.id, reservation)
     try {
       const forceSnapshot = snapshot && device.platform === 'ios'
-      const connection = forceSnapshot ? {
+      const connection = device.simulator ? startSimulator(device) : forceSnapshot ? {
         mode: 'snapshot', screenshot: signal => iphoneScreenshot(device, config, signal), close() {},
       } : device.platform === 'ios' && config.wdaTargets[device.serial]
         ? await startWda(config.wdaTargets[device.serial], abort.signal)

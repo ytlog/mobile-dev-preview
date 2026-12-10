@@ -2,7 +2,9 @@
 
 English · [简体中文](README.zh-CN.md)
 
-Mobile Dev Preview adds a phone preview to the DeepSeek Harness right sidebar. Connect a device over USB, interact with its screen, and attach numbered screenshots and notes to the current conversation draft.
+Mobile Dev Preview adds a phone preview to the DeepSeek Harness right sidebar. Connect a phone or start a local simulator, then attach numbered screenshots and notes to the current conversation draft.
+
+![Android screen annotated in the Harness sidebar in light mode, with the note and screenshot attached to the draft](assets/screenshots/demo-in-dsh-light.png)
 
 ## Install
 
@@ -28,7 +30,8 @@ Use the `web` profile for local development in the browser. Reload Harness after
 
 | Device | Desktop and device setup | Available features |
 | --- | --- | --- |
-| Android on macOS or Windows | Android SDK Platform-Tools, the scrcpy **5.0.1** server, and USB debugging authorized on the phone | Live H.264 preview, tap and drag, Home, common keys, text paste, and annotations |
+| Android on macOS or Windows | Android SDK Platform-Tools and the scrcpy **5.0.1** server. Start an Android emulator or authorize USB debugging on the phone. | Live H.264 preview, tap and drag, Home, common keys, text paste, and annotations |
+| iOS Simulator on macOS | Xcode with an iOS Simulator runtime and a booted simulator | Automatic screenshot refresh and manual annotations. Interact with the app in Simulator. |
 | iPhone with iOS 27+ on macOS or Windows | pymobiledevice3 **11.75.0** or later, USB trust, Developer Mode, and a matching developer disk image. Windows also needs Apple Devices or iTunes device drivers. | Live CoreDevice HEVC preview, tap and drag, Home, hardware keyboard input, and annotations. FFmpeg with `libx264` can convert the stream to H.264 if HEVC decoding is unavailable. |
 | Older iPhone or unavailable live video | go-ios for screenshots, or an existing local WebDriverAgent (WDA) session | Still screenshots and annotations. WDA adds periodic screenshot refresh, taps, and single-finger swipes. |
 
@@ -74,7 +77,7 @@ The plugin identifies phones by serial number or UDID. It removes its own ADB fo
 
 ## Verification
 
-Run `npm test` to verify video packet parsing, coordinates and input, annotation synchronization, WDA requests, and access checks. The macOS desktop flow has been tested on a physical Android device. End-to-end testing on Windows and physical iPhones is pending.
+Run `npm test` to verify video packet parsing, coordinates and input, annotation synchronization, WDA requests, and access checks. The plugin has been tested with a physical Android device, Android Emulator, and iOS Simulator on macOS. End-to-end testing on Windows and physical iPhones is pending.
 
 When testing a desktop setup, check portrait and landscape orientation, reconnection after unplugging, coexistence with other debugging tools, and quote and image attachment behavior. Choose an image-capable model in Harness when sending screenshots.
 

@@ -86,13 +86,16 @@ export function similarPixels(first, second) {
 
 export function matchesFrozenFrame(frame, screenshot) {
   if (Math.abs(frame.width / frame.height - screenshot.width / screenshot.height) > 0.013) return false
-  const sample = document.createElement('canvas')
-  sample.width = frame.width > frame.height ? 96 : 48
-  sample.height = frame.width > frame.height ? 48 : 96
-  const gc = sample.getContext('2d', { willReadFrequently: true })
+  const width = frame.width > frame.height ? 96 : 48
+  const height = frame.width > frame.height ? 48 : 96
   const read = (image) => {
-    gc.drawImage(image, 0, 0, sample.width, sample.height)
-    return gc.getImageData(0, 0, sample.width, sample.height).data
+    // A fresh surface samples each source independently, even when it includes transparency.
+    const sample = document.createElement('canvas')
+    sample.width = width
+    sample.height = height
+    const gc = sample.getContext('2d', { willReadFrequently: true })
+    gc.drawImage(image, 0, 0, width, height)
+    return gc.getImageData(0, 0, width, height).data
   }
   return similarPixels(read(frame), read(screenshot))
 }

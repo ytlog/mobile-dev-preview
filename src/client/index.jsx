@@ -19,6 +19,8 @@ import { monitorVideo } from './video.js'
 const PACKAGE = 'dsh-mobile-dev-preview'
 const KIND = 'mobile-dev-preview'
 const API = '/api/mobile-dev-preview'
+const SNAPSHOT_MODES = new Set(['snapshot', 'wda', 'simulator'])
+const REFRESHING_SNAPSHOTS = new Set(['wda', 'simulator'])
 export const name = KIND
 export const inject = ['slots', 'sidebarRight', 'sidebarRightTabs', 'conversation']
 
@@ -397,14 +399,18 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
   }
 
   async function grab(info = operation.current?.info) {
-    if (!info || !['snapshot', 'wda'].includes(info.mode)) return
+    const current = operation.current
+    if (!info || current?.info !== info || current.grabbing || !SNAPSHOT_MODES.has(info.mode)) return
+    current.grabbing = true
     try {
-      const response = await request('/sessions/' + info.id + '/snapshot', { signal: operation.current.abort.signal })
+      const response = await request('/sessions/' + info.id + '/snapshot', { signal: current.abort.signal })
       if (!response.ok) throw new Error((await response.json()).error)
       const frame = await createImageBitmap(await response.blob())
       try { if (operation.current?.info === info) paint(frame) } finally { frame.close() }
     } catch (failure) {
       if (operation.current?.info === info) setError(failure.message)
+    } finally {
+      current.grabbing = false
     }
   }
 
@@ -431,7 +437,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
       })
       setConnected({ device, ...info })
       notice('')
-      if (info.mode === 'snapshot' || info.mode === 'wda') {
+      if (SNAPSHOT_MODES.has(info.mode)) {
         await grab(info)
       } else {
         const fail = (failure) => {
@@ -543,7 +549,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
     setMode('preview')
     setReady(!!connected && !!live)
     if (connected && live && canvas.current) drawMarkers(canvas.current, live, [])
-    if (connected && ['snapshot', 'wda'].includes(connected.mode)) void grab()
+    if (connected && SNAPSHOT_MODES.has(connected.mode)) void grab()
   }
 
   function currentPoint(event, outside = false, rect = canvas.current.getBoundingClientRect()) {
@@ -672,7 +678,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
   }, [marks, mode, hovered, activeMark, pendingMark])
 
   useEffect(() => {
-    if (!tab.visible || connected?.mode !== 'wda' || mode === 'mark') return
+    if (!tab.visible || !REFRESHING_SNAPSHOTS.has(connected?.mode) || mode === 'mark') return
     let running = true
     let timer
     async function tick() {
@@ -758,10 +764,10 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
   }
 
   const selected = inventory.devices.find(device => device.id === choice)
-  const canControl = ready && !!connected && connected.mode !== 'snapshot'
+  const still = SNAPSHOT_MODES.has(connected?.mode)
+  const canControl = ready && !!connected && (!still || connected.mode === 'wda')
   const marking = mode === 'mark'
   const canTouch = canControl && !marking
-  const still = ['snapshot', 'wda'].includes(connected?.mode)
   const pending = busy || (!!connected && !ready)
   const activity = marking ? '已冻结' : pending ? '连接中' : connected && ready ? (still ? '截图预览' : '实时预览') : ''
   const activityState = marking ? 'idle' : pending ? 'ongoing' : still ? 'idle' : activity ? 'done' : undefined
@@ -829,9 +835,9 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
             <strong>{pending ? '正在连接手机' : inventory.devices.length ? '预览手机画面' : '尚未检测到手机'}</strong>
             {pending ? <span>正在等待画面…</span> : selected?.state === 'device' ? <div className="mdp-connect-actions">
               <Button size="sm" variant="primary" aria-label="连接" onClick={() => connect(selected)}>连接手机</Button>
-              {selected.platform === 'ios' && inventory.tools.goIos && <Button size="sm" variant="outline"
+              {selected.platform === 'ios' && !selected.simulator && inventory.tools.goIos && <Button size="sm" variant="outline"
                 onClick={() => connect(selected, true)}>仅截图</Button>}
-            </div> : <span>请通过 USB 连接、解锁手机并授权</span>}
+            </div> : <span>请连接并授权手机，或启动本机模拟器</span>}
           </div>}
           <div className="mdp-frame" hidden={!ready}>
             <canvas ref={canvas} className="mdp-surface" data-mode={mode} data-interactive={canTouch}

@@ -2,7 +2,9 @@
 
 [English](README.md) · 简体中文
 
-Mobile Dev Preview 是 DeepSeek Harness 的右侧栏插件。通过 USB 连接手机后，可以实时预览和操作设备，并将带编号的截图和备注加入当前会话草稿。
+Mobile Dev Preview 是 DeepSeek Harness 的右侧栏插件。连接手机或启动本机模拟器后，可以在右栏查看画面，并将带编号的截图和备注加入当前会话草稿。
+
+![在浅色模式的 Harness 右侧栏标注 Android 路线卡片，输入框已收到截图和备注引用](assets/screenshots/demo-in-dsh-light.png)
 
 ## 安装
 
@@ -28,7 +30,8 @@ dsh plugin --profile desktop add "/absolute/path/dsh-mobile-dev-preview-0.1.0.tg
 
 | 设备 | 桌面和设备准备 | 可用功能 |
 | --- | --- | --- |
-| Android · macOS / Windows | Android SDK Platform-Tools、scrcpy **5.0.1** 服务端，手机已授权 USB 调试 | H.264 实时预览、点按、拖动、主屏幕、常用按键、粘贴文字、标注 |
+| Android · macOS / Windows | Android SDK Platform-Tools、scrcpy **5.0.1** 服务端。启动 Android 模拟器，或在手机上授权 USB 调试。 | H.264 实时预览、点按、拖动、主屏幕、常用按键、粘贴文字、标注 |
+| iOS 模拟器 · macOS | 安装 Xcode 和 iOS 模拟器运行时，并启动模拟器 | 自动更新截图、手动标注。通过 Simulator 窗口操作 App。 |
 | iPhone · iOS 27+ · macOS / Windows | pymobiledevice3 **11.75.0** 或更高版本、USB 信任配对、开发者模式、匹配的开发者磁盘镜像。Windows 还需安装 Apple Devices 或 iTunes 的设备驱动。 | CoreDevice HEVC 实时预览、点按、拖动、主屏幕、实体键盘输入、标注。桌面缺少 HEVC 解码能力时，可用支持 `libx264` 的 FFmpeg 转为 H.264。 |
 | 旧版 iPhone 或实时视频不可用 | go-ios 截图工具，或者已有本机 WebDriverAgent（WDA）会话 | 单张截图、标注。WDA 支持定时更新截图、点按和单指滑动。 |
 
@@ -74,7 +77,7 @@ Windows 上可以把 scrcpy 服务端文件放在 `scrcpy.exe` 旁。macOS 上�
 
 ## 验证
 
-运行 `npm test` 可验证视频分包、触控坐标和输入、标注同步、WDA 请求及访问限制。macOS 桌面端已用 Android 真机验证。Windows 和 iPhone 真机流程尚待端到端验证。
+运行 `npm test` 可验证视频分包、触控坐标和输入、标注同步、WDA 请求及访问限制。已在 macOS 上验证 Android 真机、Android 模拟器和 iOS 模拟器。Windows 和 iPhone 真机流程尚待端到端验证。
 
 在目标机上可检查横竖屏、拔插重连、与同一设备上的其他调试工具并行使用，以及引用和截图附件的行为。发送截图前，请在 Harness 中选择支持图像输入的模型。
 

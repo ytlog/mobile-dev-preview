@@ -266,6 +266,7 @@ button.mdp-composer-button {
 }
 
 .mdp-viewport {
+  position: relative;
   grid-template-rows: minmax(0, 1fr) auto;
   background: var(--mdp-stage);
 }
@@ -438,21 +439,63 @@ button.mdp-composer-button {
   cursor: pointer;
 }
 
-.mdp-note {
-  display: block;
-  width: 100%;
-  min-height: 36px;
-  padding: 3px 4px;
-  color: var(--dsw-alias-label-primary);
-  background: transparent;
-  border: 0;
-  border-radius: var(--dsw-radius-xs);
-  font: inherit;
-  resize: vertical;
+.mdp-annotation-note {
+  display: -webkit-box;
+  margin: 3px 4px 4px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
-.mdp-note::placeholder { color: var(--dsw-alias-label-dimmed); }
-.mdp-note:focus { outline: none; }
+.mdp-note-popup {
+  --dsw-elevation-stroke-color: var(--dsw-alias-border-l2);
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  left: 8px;
+  display: grid;
+  gap: 6px;
+  width: min(305px, calc(100% - 16px));
+  max-height: calc(100% - 16px);
+  padding: 7px 8px 8px;
+  overflow: auto;
+  background: var(--dsw-alias-bg-layer-2);
+  border-radius: var(--dsw-radius-md);
+  box-shadow: var(--dsw-elevation-prominent);
+}
+
+.mdp-note-popup-header, .mdp-note-popup-footer {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.mdp-note-popup-header strong {
+  flex: 1 1 auto;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mdp-note-popup-input {
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 8px;
+  color: inherit;
+  font: inherit;
+  background: var(--mdp-base);
+  border: var(--dsh-hairline-width, .5px) solid var(--mdp-line);
+  border-radius: var(--dsw-radius-sm);
+  resize: none;
+}
+
+.mdp-note-popup-input::placeholder { color: var(--dsw-alias-label-dimmed); }
+.mdp-note-popup-input:focus { border-color: var(--mdp-accent); outline: none; }
+.mdp-note-popup-footer { justify-content: flex-end; }
+.mdp-note-popup-error { color: var(--dsw-alias-state-error-primary); overflow-wrap: anywhere; }
 
 .mdp-textbar {
   margin: 0 var(--mdp-inset) var(--mdp-inset);
@@ -468,7 +511,6 @@ button.mdp-composer-button {
 }
 
 .mdp-footer-actions { justify-content: flex-end; }
-.mdp-add-draft { margin-inline-start: 3px; white-space: nowrap; }
 
 .mdp-feedback, .mdp-notice {
   display: flex;

@@ -20,6 +20,19 @@ export function unrotate(point, rotation) {
   }
 }
 
+export function notePosition(frame, container, mark, popover, gap = 8) {
+  const x = frame.left - container.left + (mark.start.x + mark.end.x) * frame.width / 2
+  const top = frame.top - container.top + Math.min(mark.start.y, mark.end.y) * frame.height
+  const bottom = frame.top - container.top + Math.max(mark.start.y, mark.end.y) * frame.height
+  const before = top - popover.height - gap
+  const after = bottom + gap
+  const below = after + popover.height + gap <= container.height || before < gap && container.height - after >= top
+  return {
+    left: Math.max(gap, Math.min(x - popover.width / 2, container.width - popover.width - gap)),
+    top: Math.max(gap, Math.min(below ? after : before, container.height - popover.height - gap)),
+  }
+}
+
 export function drawMarkers(canvas, frame, annotations, outline = {}) {
   const context = canvas.getContext('2d')
   const { width, height } = frame
@@ -77,7 +90,7 @@ export function drawMarkers(canvas, frame, annotations, outline = {}) {
     context.strokeStyle = '#fff'
     context.stroke()
     context.fillStyle = '#fff'
-    context.fillText(String(index + 1), x, y)
+    context.fillText(String(annotation.id ?? index + 1), x, y)
   })
   context.restore()
 }

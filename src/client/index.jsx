@@ -5,6 +5,7 @@ import {
   IconCursorOutlineRegular, IconDownloadOutlineRegular, IconEditOutlineRegular, IconLayersOutlineRegular,
   IconRefreshOutlineRegular, IconScreenshotOutlineRegular, IconTrashOutlineRegular, IconWarningOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives'
+import { AnnotationPopup } from './annotation-popup.jsx'
 import { drawMarkers, pointOnFrame, unrotate } from './geometry.js'
 import { hidUsage, inputQueue } from './input.js'
 import { androidLayout, hitLayout, layoutTitle, matchesFrozenFrame, parentElement } from './layout.js'
@@ -94,21 +95,30 @@ function DevicePicker({ devices, selected, choice, connectedId, disabled, markin
     </Button>} />
 }
 
+const deviceHeading = device => device.name + (device.version ? ' · iOS ' + device.version : '')
+const elementDetail = mark => mark.element && [mark.element.type, mark.element.identifier].filter(Boolean).join(' · ')
+
 function annotationText(device, annotations) {
-  const heading = '设备 UI 调试 · ' + device.name + (device.version ? ' · iOS ' + device.version : '')
+  const heading = '设备 UI 调试 · ' + deviceHeading(device)
   return heading + '\n' + (annotations.length
-    ? annotations.map((mark, i) => (i + 1) + '. ' + mark.note.trim() + (mark.element
-      ? '\n   元素 ' + [mark.element.type, mark.element.identifier].filter(Boolean).join(' · ') : '')).join('\n')
+    ? annotations.map(mark => mark.id + '. ' + (mark.note || '无备注') + (mark.element
+      ? '\n   元素 ' + elementDetail(mark) : '')).join('\n')
     : '请查看这张设备截图。')
 }
 
-function addDraft(ctx, actions, sessionId, blob, text) {
+function addDraft(ctx, actions, sessionId, blob, device, mark) {
   const conversation = ctx.conversation
-  if (!actions || typeof conversation.createDrafts !== 'function' ||
+  if (typeof actions?.insertQuote !== 'function' || typeof conversation.createDrafts !== 'function' ||
       typeof conversation.releaseDraftAttachments !== 'function') {
     throw new Error('当前输入框不可用。请返回聊天视图，或导出截图和复制注释。')
   }
-  const file = new File([blob], 'mobile-preview-' + Date.now() + '.png', { type: 'image/png' })
+  const label = '屏幕标注 #' + mark.id
+  const title = deviceHeading(device) + ' · ' + label
+  const detail = elementDetail(mark)
+  const body = mark.note || '请查看截图中标出的区域。'
+  const filename = 'mobile-mark-' + mark.id + '-' + Date.now() + '.png'
+  const text = [title, '截图：' + filename, detail && '元素：' + detail, body].filter(Boolean).join('\n')
+  const file = new File([blob], filename, { type: 'image/png' })
   const drafts = conversation.createDrafts(sessionId, [file], false)
   const ids = drafts.map(draft => draft.id)
   if (!actions.addAttachments(ids)) {
@@ -116,10 +126,9 @@ function addDraft(ctx, actions, sessionId, blob, text) {
     throw new Error('对话草稿正在提交。标注已保留，可以稍后重试。')
   }
   try {
-    const insertion = actions.captureInsertion()
-    const inserted = actions.insertText('\n' + text + '\n',
-      { ...insertion, start: insertion.end, end: insertion.end })
-    if (!inserted) throw new Error('对话草稿已变化。标注已保留，可以稍后重试。')
+    if (!actions.insertQuote(text, { label, title, detail, body })) {
+      throw new Error('草稿暂时无法插入引用。标注已保留，可以稍后重试。')
+    }
   } catch (error) {
     for (const id of ids) actions.removeAttachment(id)
     throw error
@@ -137,6 +146,8 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const [marks, setMarks] = useState([])
+  const [pendingMark, setPendingMark] = useState(null)
+  const [quoteError, setQuoteError] = useState('')
   const [activeMark, setActiveMark] = useState(null)
   const [adding, setAdding] = useState(false)
   const [text, setText] = useState('')
@@ -145,6 +156,9 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
   const [hovered, setHovered] = useState(null)
   const [showGrid, setShowGrid] = useState(false)
   const canvas = useRef(null)
+  const viewport = useRef(null)
+  const visible = useRef(false)
+  visible.current = tab.visible
   const operation = useRef(null)
   const frozen = useRef(null)
   const liveDuringMark = useRef(null)
@@ -157,8 +171,6 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
   const tentative = useRef(null)
   const layoutCapture = useRef(null)
   const nextMarkId = useRef(1)
-  const focusNote = useRef(null)
-  const notes = useRef(new Map())
   const inserting = useRef(false)
 
   async function refresh(signal) {
@@ -410,7 +422,9 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
 
   function drawFrozen() {
     const mark = tentative.current
-    drawMarkers(canvas.current, frozen.current, mark?.dragging ? [...marks, mark] : marks, {
+    const drawn = pendingMark ? [...marks, pendingMark] :
+      mark?.dragging ? [...marks, { ...mark, id: nextMarkId.current }] : marks
+    drawMarkers(canvas.current, frozen.current, drawn, {
       nodes: showGrid ? layout : undefined,
       highlight: hovered,
       accent: getComputedStyle(canvas.current).color,
@@ -420,6 +434,7 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
 
   function down(event) {
     if (!ready || event.button !== 0 || (mode !== 'control' && mode !== 'mark')) return
+    if (mode === 'mark' && pendingMark) return
     if (mode === 'control' && !geometry.current.valid) return
     const point = currentPoint(event)
     if (!point) return
@@ -439,6 +454,7 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
   }
 
   function move(event) {
+    if (mode === 'mark' && pendingMark) return
     const point = currentPoint(event, true)
     if (!point) return
     if (mode === 'mark') {
@@ -471,11 +487,12 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
         const dragging = mark.dragging || Math.hypot(event.clientX - mark.x, event.clientY - mark.y) >= 5
         const element = dragging ? null : mark.element
         const start = element?.start || mark.start
-        const id = nextMarkId.current++
-        focusNote.current = id
+        const id = nextMarkId.current
         setActiveMark(id)
-        setMarks(previous => [...previous, { id, start, end: element?.end || (dragging ? end : start),
-          note: '', element: element ? { type: element.type, identifier: element.identifier } : undefined }])
+        setHovered(null)
+        setQuoteError('')
+        setPendingMark({ id, start, end: element?.end || (dragging ? end : start),
+          element: element ? { type: element.type, identifier: element.identifier, label: element.label } : undefined })
       }
     } else if (pointer.current?.id === event.pointerId) {
       const point = cancelled ? null : currentPoint(event, true)
@@ -486,15 +503,7 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
 
   useEffect(() => {
     if (draftActive.current && canvas.current && frozen.current) drawFrozen()
-  }, [marks, mode, layout, hovered, showGrid, activeMark])
-
-  useEffect(() => {
-    const field = notes.current.get(focusNote.current)
-    if (!field) return
-    focusNote.current = null
-    field.focus({ preventScroll: true })
-    field.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [marks])
+  }, [marks, mode, layout, hovered, showGrid, activeMark, pendingMark])
 
   useEffect(() => {
     if (!tab.visible || connected?.mode !== 'wda' || mode === 'mark') return
@@ -530,41 +539,51 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     }
   }
 
-  async function sendAnnotation(action) {
-    if (!frozen.current || !draftDevice.current) return
-    const insert = action === 'draft'
-    if (insert) {
-      if (inserting.current || marks.some(mark => !mark.note.trim())) return
-      inserting.current = true
-      setAdding(true)
+  async function addAnnotation(note) {
+    const frame = frozen.current
+    const device = draftDevice.current
+    if (inserting.current || !pendingMark || !frame || !device) return
+    const mark = { ...pendingMark, note }
+    inserting.current = true
+    setAdding(true)
+    setQuoteError('')
+    try {
+      const image = document.createElement('canvas')
+      drawMarkers(image, frame, [mark])
+      const png = await canvasBlob(image)
+      if (!visible.current || tab.signal.aborted || frozen.current !== frame) {
+        throw new Error('请回到原会话后再加入草稿。')
+      }
+      addDraft(ctx, editors.get(sessionId), sessionId, png, device, mark)
+      nextMarkId.current++
+      setMarks(previous => [...previous, mark])
+      setPendingMark(null)
+      notice('标注引用和截图已加入草稿')
+    } catch (failure) {
+      setQuoteError(failure.message)
+    } finally {
+      inserting.current = false
+      setAdding(false)
     }
-    const image = document.createElement('canvas')
-    drawMarkers(image, frozen.current, marks)
-    const description = annotationText(draftDevice.current, marks)
+  }
+
+  async function exportAnnotations(action) {
+    if (!frozen.current || !draftDevice.current) return
     try {
       if (action === 'copy') {
-        await navigator.clipboard.writeText(description)
+        await navigator.clipboard.writeText(annotationText(draftDevice.current, marks))
         notice('已复制注释')
         return
       }
+      const image = document.createElement('canvas')
+      drawMarkers(image, frozen.current, marks)
       const png = await canvasBlob(image)
-      if (action === 'export') {
-        const url = URL.createObjectURL(png)
-        const download = Object.assign(document.createElement('a'), { href: url, download: 'mobile-preview.png' })
-        download.click()
-        setTimeout(() => URL.revokeObjectURL(url), 1000)
-        return
-      }
-      if (!tab.visible || tab.signal.aborted) throw new Error('请回到原会话后再加入草稿。')
-      addDraft(ctx, editors.get(sessionId), sessionId, png, description)
-      notice('截图和注释已加入当前对话草稿')
+      const url = URL.createObjectURL(png)
+      const download = Object.assign(document.createElement('a'), { href: url, download: 'mobile-preview.png' })
+      download.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (failure) {
       setError(failure.message)
-    } finally {
-      if (insert) {
-        inserting.current = false
-        setAdding(false)
-      }
     }
   }
 
@@ -575,7 +594,6 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
   const pending = busy || (!!connected && !ready)
   const activity = marking ? '已冻结' : pending ? '连接中' : connected && ready ? (still ? '截图预览' : '实时预览') : ''
   const activityState = marking ? 'idle' : pending ? 'ongoing' : still ? 'idle' : activity ? 'done' : undefined
-  const incomplete = marks.some(mark => !mark.note.trim())
   return <section className="mdp-panel" aria-label="设备预览">
     <div className="mdp-toolbar">
       <DevicePicker devices={inventory.devices} selected={selected} choice={choice} marking={marking}
@@ -593,7 +611,7 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     </div>
     {(connected || marking) && <div className="mdp-actionbar">
       <div className="mdp-modes" role="group" aria-label="预览操作">
-        <Button size="sm" aria-pressed={mode === 'preview'} aria-label={marking ? '返回预览' : '预览'}
+        <Button size="sm" aria-pressed={mode === 'preview'} aria-label={marking ? '返回预览' : '预览'} disabled={!!pendingMark}
           icon={marking ? <IconChevronLeftOutlineRegular size={14} /> : undefined}
           onClick={() => {
             if (marking) showLive()
@@ -622,7 +640,7 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     </div>}
     {!marking && status && !pending && !error && <p className="mdp-notice mdp-status" role="status">{status}</p>}
     <div className="mdp-workspace" data-marking={marking}>
-      <div className="mdp-viewport">
+      <div className="mdp-viewport" ref={viewport}>
         <div className="mdp-stage" aria-busy={pending}>
           {!ready && <div className="mdp-placeholder">
             <div className="mdp-placeholder-icon">{pending ? <StateDot state="ongoing" size={21} /> :
@@ -647,6 +665,13 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
               {hovered ? layoutTitle(hovered) : layout.length ? '点击吸附 · Option / Alt 选父级 · 拖动框选' : '点击打点或拖动框选'}
             </span>}
         </div>}
+        {pendingMark && <AnnotationPopup key={pendingMark.id} mark={pendingMark} canvas={canvas} viewport={viewport}
+          busy={adding} error={quoteError} onAdd={addAnnotation} onCancel={() => {
+            setPendingMark(null)
+            setActiveMark(null)
+            setQuoteError('')
+            canvas.current?.focus({ preventScroll: true })
+          }} />}
       </div>
       {marking && <aside className="mdp-inspector" aria-label="标注列表">
         <header className="mdp-inspector-header">
@@ -655,34 +680,22 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
         </header>
         <div className="mdp-inspector-scroll">
           {marks.length ? <ol className="mdp-annotations">
-            {marks.map((mark, index) => <li className="mdp-annotation" data-selected={activeMark === mark.id} key={mark.id}>
+            {marks.map(mark => <li className="mdp-annotation" data-selected={activeMark === mark.id} key={mark.id}>
               <div className="mdp-annotation-heading">
-                <button type="button" className="mdp-marker" aria-label={'选中标注 ' + (index + 1)}
-                  aria-pressed={activeMark === mark.id} onClick={() => {
-                    setActiveMark(mark.id)
-                    notes.current.get(mark.id)?.focus({ preventScroll: true })
-                  }}>{index + 1}</button>
+                <button type="button" className="mdp-marker" aria-label={'选中标注 ' + mark.id}
+                  aria-pressed={activeMark === mark.id} onClick={() => setActiveMark(mark.id)}>{mark.id}</button>
                 <span className="mdp-layout-hint" title={layoutTitle(mark.element)}>
                   {layoutTitle(mark.element, true) || '手动标注'}
                 </span>
-                <ToolButton label={'删除标注 ' + (index + 1)} icon={<IconTrashOutlineRegular size={14} />}
+                <ToolButton label={'从预览移除标注 ' + mark.id} icon={<IconTrashOutlineRegular size={14} />}
                   onClick={() => {
                     if (activeMark === mark.id) setActiveMark(null)
                     setMarks(previous => previous.filter(item => item.id !== mark.id))
                   }} />
               </div>
-              <textarea className="mdp-note" aria-label={'标注 ' + (index + 1)} placeholder="描述现象或预期效果"
-                ref={field => {
-                  if (field) notes.current.set(mark.id, field)
-                  else notes.current.delete(mark.id)
-                }}
-                onFocus={() => setActiveMark(mark.id)}
-                value={mark.note} onChange={event => {
-                  const note = event.target.value
-                  setMarks(previous => previous.map(item => item.id === mark.id ? { ...item, note } : item))
-                }} />
+              {mark.note && <p className="mdp-annotation-note" title={mark.note}>{mark.note}</p>}
             </li>)}
-          </ol> : <div className="mdp-inspector-empty">
+          </ol> : !pendingMark && <div className="mdp-inspector-empty">
             <IconEditOutlineRegular size={18} />
             <span>在画面上选中一个区域，添加备注</span>
           </div>}
@@ -690,12 +703,8 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
         <footer className="mdp-footer">
           {status && <p className="mdp-status" role="status">{status}</p>}
           <div className="mdp-footer-actions">
-            <ToolButton label="导出 PNG" icon={<IconDownloadOutlineRegular size={15} />} onClick={() => sendAnnotation('export')} />
-            <ToolButton label="复制注释" icon={<IconCopyOutlineRegular size={15} />} onClick={() => sendAnnotation('copy')} />
-            <Button size="sm" variant="primary" className="mdp-add-draft" disabled={adding || incomplete}
-              title={incomplete ? '为每条标注填写备注后即可加入' : undefined} onClick={() => sendAnnotation('draft')}>
-              {adding ? '正在加入…' : '加入对话'}
-            </Button>
+            <ToolButton label="导出 PNG" icon={<IconDownloadOutlineRegular size={15} />} onClick={() => exportAnnotations('export')} />
+            <ToolButton label="复制注释" icon={<IconCopyOutlineRegular size={15} />} onClick={() => exportAnnotations('copy')} />
           </div>
         </footer>
       </aside>}

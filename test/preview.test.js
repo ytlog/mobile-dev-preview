@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import test from 'node:test'
 import { androidInputPacket } from '../src/android.js'
 import { avcCodec } from '../src/client/video.js'
-import { pointOnFrame, unrotate } from '../src/client/geometry.js'
+import { notePosition, pointOnFrame, unrotate } from '../src/client/geometry.js'
 import { hidUsage, inputQueue } from '../src/client/input.js'
 import { hitLayout, parentElement, similarPixels } from '../src/client/layout.js'
 import { createMobileHost, validateInput } from '../src/host.js'
@@ -45,6 +45,16 @@ test('touches outside the video are rejected and rotation is reversed', () => {
   assert.equal(pointOnFrame(100, 200, rect, 100, 200), null)
   assert.deepEqual(pointOnFrame(210, 200, rect, 100, 200), { x: 0.5, y: 0.5 })
   assert.deepEqual(unrotate({ x: 0.25, y: 0.8 }, 90), { x: 0.8, y: 0.75 })
+})
+
+test('annotation popup stays inside its preview and flips above a low selection', () => {
+  const bounds = { left: 250, top: 100, width: 300, height: 400 }
+  const frame = { left: 290, top: 120, width: 220, height: 350 }
+  const form = { width: 200, height: 110 }
+  const upper = { start: { x: 0.05, y: 0.13 }, end: { x: 0.12, y: 0.2 } }
+  const lower = { start: { x: 0.88, y: 0.9 }, end: { x: 0.95, y: 0.96 } }
+  assert.deepEqual(notePosition(frame, bounds, upper, form), { left: 8, top: 98 })
+  assert.deepEqual(notePosition(frame, bounds, lower, form), { left: 92, top: 217 })
 })
 
 test('layout snapping prefers closer then smaller elements and exposes their distinct parent', () => {

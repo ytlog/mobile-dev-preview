@@ -5,7 +5,7 @@
   "type": "module",
   "main": "./src/host.js",
   "exports": { ".": "./src/host.js", "./client": "./dist/client.js" },
-  "files": ["src", "dist/client.js", "cordis.patch.yml", "README.md"],
+  "files": ["src", "dist/client.js", "cordis.patch.yml", "README.md", "README.zh-CN.md"],
   "engines": { "node": ">=24.9", "dsh": ">=0.2.3-alpha.4 <0.3.0-0" },
   "dsh": {
     "bundle": { "patch": "./cordis.patch.yml" },

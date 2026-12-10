@@ -1,0 +1,79 @@
+# Mobile Dev Preview
+
+[English](README.md) · 简体中文
+
+Mobile Dev Preview 是 DeepSeek Harness 的右侧栏插件。通过 USB 连接手机后，可以实时预览和操作设备，并将带编号的截图和备注加入当前会话草稿。
+
+## 安装
+
+使用 DeepSeek Harness `0.2.3-alpha.4` 或兼容的 `0.2.x` 版本。从源码打包需要 Node.js `24.9+`。
+
+```sh
+git clone https://github.com/ytlog/mobile-dev-preview.git
+cd mobile-dev-preview
+npm ci
+npm test
+npm pack
+```
+
+在 Harness 的「插件」页面安装 `npm pack` 生成的 `dsh-mobile-dev-preview-0.7.5.tgz`，也可以使用桌面端内置 CLI 安装。
+
+```sh
+dsh plugin --profile desktop add "/absolute/path/dsh-mobile-dev-preview-0.7.5.tgz"
+```
+
+使用本地 Web 界面开发时，把 profile 改为 `web`。安装后重新加载 Harness。
+
+## 连接设备
+
+| 设备 | 桌面和设备准备 | 可用功能 |
+| --- | --- | --- |
+| Android · macOS / Windows | Android SDK Platform-Tools、scrcpy **5.0.1** 服务端，手机已授权 USB 调试 | H.264 实时预览、点按、拖动、主屏幕、常用按键、粘贴文字、标注 |
+| iPhone · iOS 27+ · macOS / Windows | pymobiledevice3 **11.75.0** 或更高版本、USB 信任配对、开发者模式、匹配的开发者磁盘镜像。Windows 还需安装 Apple Devices 或 iTunes 的设备驱动。 | CoreDevice HEVC 实时预览、点按、拖动、主屏幕、实体键盘输入、标注。桌面缺少 HEVC 解码能力时，可用支持 `libx264` 的 FFmpeg 转为 H.264。 |
+| 旧版 iPhone 或实时视频不可用 | go-ios 截图工具，或者已有本机 WebDriverAgent（WDA）会话 | 单张截图、标注。WDA 支持定时更新截图、点按和单指滑动。 |
+
+从会话标题栏或输入工具栏打开「设备预览」。右栏为空时，插件也会自动打开。选择手机后点击「连接手机」。已有画面时，直接选择另一台已授权的手机即可切换。
+
+首次打开面板会检查依赖。可以在预览工具栏的「环境配置」中安装缺失的 Android 工具，或用 Python 或 uv 为 pymobiledevice3 创建独立环境。插件会复用已安装的兼容工具，并将自动安装的工具存放在 Harness 数据目录的 `mobile-dev-preview/tools` 下。面板中也提供 USB 授权、Apple 驱动、开发者磁盘镜像、go-ios 和 FFmpeg 的手动配置说明。
+
+## 预览和标注
+
+1. 点击实时画面可点按手机，按住拖动可滑动。「操作」还提供主屏幕按键和设备支持的键盘或文字输入。
+2. 点击「标注」冻结当前画面。Android 读取界面布局时会显示加载状态，等待期间仍可拖动框选。
+3. 布局载入后，悬停可查看控件边界。点击吸附到控件，按住 **Alt/Option** 点击可选父级。「布局网格」显示可选控件的边界。拖动可手动框选，**Shift 点击**可自由打点。游戏、Canvas 等没有可用布局的画面也可手动标注。
+4. 填写备注后点击「加入草稿」，或按 **Command/Ctrl + Enter**。Harness 会在输入框加入可移除的引用和带编号的 PNG。吸附标注也会带上控件类型和可用的资源 ID。按 **Esc** 可取消选区。
+5. 点击右侧列表的编号可重新高亮选区。删除关联的标注、引用或截图中的任意一项，会同步移除预览和草稿中的整条标注。
+
+标注期间先返回实时预览，再切换手机。收起右栏或切到其他会话时会释放设备连接，回到同一面板会尝试恢复。要把手机画面切到新窗口，在新窗口点击「连接手机」。
+
+## 手动配置
+
+要单独验证 iPhone 的采集链路，请连接已配对的手机并运行以下命令。验证后停止测试进程，再打开 Harness 预览。占用相机或麦克风的应用可能影响 iOS 实时镜像，必要时可切换到截图。
+
+```sh
+pymobiledevice3 mounter auto-mount
+pymobiledevice3 developer core-device display serve-web --bind 127.0.0.1
+```
+
+在启动 Harness 的进程环境中设置以下变量。覆盖可执行文件、文件或目录时，请使用绝对路径。
+
+| 环境变量 | 用途 |
+| --- | --- |
+| `DSH_MOBILE_ADB` | Android Studio 所用的 `adb` 可执行文件路径 |
+| `DSH_MOBILE_SCRCPY_SERVER` | scrcpy 5.0.1 服务端文件路径 |
+| `DSH_MOBILE_PMD3` | pymobiledevice3 CLI 路径 |
+| `DSH_MOBILE_PYTHON` | 已安装 pymobiledevice3 的 Python 解释器路径 |
+| `DSH_MOBILE_GO_IOS` | go-ios 的 `ios` 可执行文件路径 |
+| `DSH_MOBILE_FFMPEG` | 支持 `libx264` 的 FFmpeg 路径 |
+| `DSH_MOBILE_TOOLS_DIR` | 插件管理的工具目录 |
+| `DSH_MOBILE_WDA_TARGETS` | 以设备 UDID 映射已有本机 WDA 会话的 JSON，例如 `{"DEVICE-UDID":{"url":"http://127.0.0.1:8100","sessionId":"SESSION-ID"}}` |
+
+Windows 上可以把 scrcpy 服务端文件放在 `scrcpy.exe` 旁。macOS 上插件会搜索常见安装目录。修改环境变量后请重启 Harness。
+
+插件按序列号或 UDID 区分手机，只移除自己创建的 ADB 转发和采集进程。外部 WDA 会话继续由启动它的工具管理。实时画面留在本机，点击「加入草稿」时，选择的截图才进入会话草稿。
+
+## 验证
+
+运行 `npm test` 可验证视频分包、触控坐标和输入、标注同步、WDA 请求及访问限制。macOS 桌面端已用 Android 真机验证。Windows 和 iPhone 真机流程尚待端到端验证。
+
+在目标机上可检查横竖屏、拔插重连、与同一设备上的其他调试工具并行使用，以及引用和截图附件的行为。发送截图前，请在 Harness 中选择支持图像输入的模型。

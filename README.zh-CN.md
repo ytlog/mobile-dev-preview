@@ -8,9 +8,9 @@
 
 ## 演示视频
 
-36 秒实录展示 Android 点按和滑动、布局吸附、切换到 iOS 模拟器框选，以及标注和草稿的双向删除。录制使用浅色模式，视频附中英文字幕。
+22 秒实录展示 Android 点按和快捷键、截图和录屏、拍照后从「文件」下载 JPEG，以及把 Android 和 iOS 模拟器的标注加入同一会话草稿。录制使用浅色模式，配有中英文字幕。
 
-https://github.com/user-attachments/assets/6a552532-32af-4b9e-90c1-90df73f52325
+https://github.com/user-attachments/assets/0b5d0b11-20c7-4fb6-9b41-8575ce6dbc6b
 
 [下载 MP4](https://github.com/ytlog/mobile-dev-preview/blob/main/assets/demo/mobile-dev-preview-demo.mp4?raw=true)
 

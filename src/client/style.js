@@ -68,7 +68,6 @@ export const style = `
 }
 
 .mdp-toolbar {
-  min-height: 58px;
   padding: 7px var(--mdp-inset);
 }
 
@@ -81,131 +80,73 @@ export const style = `
 }
 
 .mdp-panel .mdp-device-trigger {
+  --dsh-button-outline-color: var(--dsw-alias-border-l4);
   width: 100%;
-  height: 44px;
+  height: 34px;
   min-width: 0;
   justify-content: start;
-  gap: 8px;
-  padding-inline: 3px 8px;
+  gap: 6px;
+  padding-inline: 12px;
+  background: var(--dsw-alias-bg-layer-3);
+  font: var(--dsw-font-xs-13);
   text-align: start;
+}
+
+.mdp-device-trigger[aria-expanded=true]:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover);
 }
 
 .mdp-panel .mdp-device-trigger:disabled { opacity: 1; cursor: default; }
 .mdp-device-trigger:disabled .mdp-device-chevron { visibility: hidden; }
-
-.mdp-device-icon {
-  display: grid;
-  flex: none;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  color: var(--mdp-accent);
-  background: var(--mdp-tint);
-  border-radius: var(--dsw-radius-sm);
-}
-
-.mdp-device-info {
-  display: grid;
-  flex: 1 1 auto;
-  gap: 2px;
-  min-width: 0;
-}
-
-.mdp-device-name, .mdp-device-detail > :last-child, .mdp-layout-hint {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.mdp-device-name {
-  font: var(--dsw-font-xs-13);
-  font-weight: 600;
-}
-
-.mdp-device-detail {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  min-width: 0;
-  color: var(--mdp-muted);
-  font: var(--dsw-font-xxxs-11);
-}
-
-.mdp-device-detail > :first-child { flex-shrink: 0; }
-.mdp-device-detail > :only-child { flex: 0 1 auto; }
-.mdp-device-chevron, .mdp-title-icon { flex: none; color: var(--mdp-muted); }
+.mdp-device-icon, .mdp-device-chevron { flex: none; color: var(--dsw-alias-menu-icon); }
+.mdp-title-icon { flex: none; color: var(--mdp-muted); }
 
 .mdp-device-menu[role=menu] {
-  --dsh-menu-row-height: 50px;
-  --dsw-menu-surface-fill: var(--dsw-alias-bg-layer-2);
-  --dsw-menu-backdrop-filter: none;
-  width: min(320px, calc(100vw - 24px));
-  min-width: 0;
+  width: min(anchor-size(width), calc(100vw - 24px));
   max-width: calc(100vw - 24px);
-  padding: 5px;
 }
 
-.mdp-device-menu [role=menuitem] { gap: 8px; padding: 6px 9px; }
-.mdp-device-menu [role=menuitem]:has(.mdp-device-option[data-current=true]) {
-  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 9%, transparent);
-}
-
-.mdp-device-menu [role=menuitem]:is(:hover, :focus-visible):not(:disabled) {
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-
-.mdp-device-menu [role=menuitem]:disabled { opacity: 0.75; }
-
-.mdp-device-option {
-  display: grid;
-  grid-template: auto auto / auto minmax(0, 1fr) auto;
-  column-gap: 8px;
-  row-gap: 2px;
+.mdp-device-line {
+  container: mdp-device-line / inline-size;
+  display: flex;
+  flex: 1 1 auto;
+  gap: 6px;
+  min-width: 0;
   align-items: center;
 }
 
-.mdp-option-icon {
-  display: grid;
-  grid-area: 1 / 1 / 3 / 2;
-  width: 29px;
-  height: 29px;
-  place-items: center;
-  color: var(--dsw-alias-label-secondary);
-  background: var(--dsw-alias-bg-module-platform);
-  border-radius: var(--dsw-radius-sm);
-}
-
-.mdp-device-option[data-current=true] .mdp-option-icon {
-  color: var(--dsw-alias-state-business-primary);
-  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 13%, transparent);
-}
-
-.mdp-option-name, .mdp-option-detail {
+.mdp-device-name, .mdp-device-detail, .mdp-layout-hint {
+  min-width: 0;
   overflow: hidden;
-  white-space: nowrap;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.mdp-option-name {
-  grid-area: 1 / 2;
-  font: var(--dsw-font-xs-13);
-  font-weight: 600;
-}
-
-.mdp-option-detail {
-  grid-area: 2 / 2;
+.mdp-device-detail, .mdp-device-state {
   color: var(--dsw-alias-label-secondary);
   font: var(--dsw-font-xxxs-11);
 }
 
-.mdp-option-state {
+.mdp-device-detail { max-width: 48%; }
+
+@container mdp-device-line (max-width: 180px) {
+  .mdp-device-detail[data-has-tail=true] { flex: none; max-width: none; }
+  .mdp-device-detail[data-has-tail=true] > :is(.mdp-device-system, .mdp-device-tail-label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+.mdp-device-state {
   display: flex;
-  grid-area: 1 / 3 / 3 / 4;
+  flex: none;
   gap: 4px;
   align-items: center;
-  color: var(--dsw-alias-label-secondary);
-  font: var(--dsw-font-xxxs-11);
+  margin-inline-start: auto;
+  white-space: nowrap;
 }
 
 button.mdp-icon-button {

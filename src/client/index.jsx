@@ -49,7 +49,9 @@ function deviceDetail(device, devices) {
   const platform = device.platform === 'android' ? 'Android' : 'iOS'
   const duplicate = devices.some(other => other.id !== device.id &&
     other.platform === device.platform && other.name === device.name)
-  return [platform, device.version, duplicate ? '尾号 ' + device.serial.slice(-6) : null].filter(Boolean).join(' · ')
+  const system = [platform, device.version].filter(Boolean).join(' · ')
+  const tail = duplicate ? device.serial.slice(-6) : ''
+  return { system, tail, label: tail ? system + ' · 尾号 ' + tail : system }
 }
 
 function deviceStatus(device, connectedId) {
@@ -64,43 +66,51 @@ function ToolButton({ label, icon, ...props }) {
   </Tooltip>
 }
 
+function DeviceState({ label, state }) {
+  return <span className="mdp-device-state">
+    <StateDot state={state} size={state === 'ongoing' ? 10 : 6} />{label}
+  </span>
+}
+
+function DeviceDetail({ system, tail }) {
+  return <span className="mdp-device-detail" data-has-tail={!!tail}>
+    <span className="mdp-device-system">{system}</span>
+    {tail && <><span className="mdp-device-tail-label"> · 尾号 </span>{tail}</>}
+  </span>
+}
+
 function DevicePicker({ devices, selected, choice, connectedId, disabled, marking, activity, activityState, onSelect }) {
   const [open, setOpen] = useState(false)
-  const anchor = useRef(null)
   const title = selected?.name || (choice ? '手机已断开' : '选择手机')
-  const identity = selected ? deviceDetail(selected, devices) : ''
-  const details = [identity, activity].filter(Boolean).join(' · ')
+  const identity = selected && deviceDetail(selected, devices)
+  const description = [title, identity?.label, activity].filter(Boolean).join(' · ')
   const items = devices.map(device => {
     const state = deviceStatus(device, connectedId)
-    return { id: device.id, disabled: device.state !== 'device',
-      label: <span className="mdp-device-option" data-current={device.id === choice}>
-        <span className="mdp-option-icon"><PreviewGlyph size={17} /></span>
-        <span className="mdp-option-name">{device.name}</span>
-        <span className="mdp-option-detail">{deviceDetail(device, devices)}</span>
-        {state && <span className="mdp-option-state" data-state={state.state}>
-          <StateDot state={state.state} size={6} />{state.label}
-        </span>}
+    const detail = deviceDetail(device, devices)
+    return { id: device.id, disabled: device.state !== 'device', icon: <PreviewGlyph size={14} />,
+      label: <span className="mdp-device-line" title={[device.name, detail.label, state?.label].filter(Boolean).join(' · ')}>
+        <span className="mdp-device-name">{device.name}</span>
+        <DeviceDetail {...detail} />
+        {state && <DeviceState {...state} />}
       </span>,
     }
   })
   return <Menu className="mdp-device-picker" listClassName="mdp-device-menu" open={open && !disabled}
     onClose={() => setOpen(false)}
-    onSelect={id => { setOpen(false); onSelect(id) }} selectedId={choice} anchorRef={anchor}
-    portal autoFocus maxVisibleRows={5} items={items}
-    anchor={<Button ref={anchor} size="sm" variant="outline" className="mdp-device-trigger"
-      aria-label="选择手机" aria-description={selected ? [title, details].filter(Boolean).join(' · ') : undefined}
+    onSelect={id => { setOpen(false); onSelect(id) }} selectedId={choice}
+    portal autoFocus minWidthFromAnchor maxVisibleRows={5} items={items}
+    anchor={<Button variant="outline" className="mdp-device-trigger"
+      aria-label="选择手机" aria-description={selected ? description : undefined}
       aria-haspopup="menu" aria-expanded={open && !disabled} disabled={disabled}
-      title={marking ? '返回预览后可切换手机' : undefined}
-      onClick={() => setOpen(!open)}>
-      <span className="mdp-device-icon"><PreviewGlyph size={19} /></span>
-      <span className="mdp-device-info">
+      title={marking ? '返回预览后可切换手机' : selected ? description : undefined}
+      onClick={() => setOpen(value => !value)}>
+      <PreviewGlyph size={14} className="mdp-device-icon" />
+      <span className="mdp-device-line">
         <span className="mdp-device-name">{title}</span>
-        {details && <span className="mdp-device-detail">
-          {activityState && <StateDot state={activityState} size={activityState === 'ongoing' ? 10 : 6} />}
-          <span>{details}</span>
-        </span>}
+        {identity && <DeviceDetail {...identity} />}
+        {activity && <DeviceState label={activity} state={activityState} />}
       </span>
-      <IconChevronDownOutlineRegular size={13} className="mdp-device-chevron" />
+      <IconChevronDownOutlineRegular size={12} className="mdp-device-chevron" />
     </Button>} />
 }
 

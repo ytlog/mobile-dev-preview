@@ -347,6 +347,12 @@ button.mdp-composer-button {
 .mdp-connect-actions { gap: 6px; }
 .mdp-connect-actions button { min-height: 30px; padding-inline: 13px; }
 
+.mdp-frame {
+  position: relative;
+  min-width: 0;
+  border-radius: var(--dsw-radius-sm);
+}
+
 .mdp-surface {
   display: block;
   max-width: 100cqw;
@@ -354,13 +360,21 @@ button.mdp-composer-button {
   width: auto;
   height: auto;
   color: var(--mdp-accent);
-  border-radius: var(--dsw-radius-sm);
+  border-radius: inherit;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--dsw-alias-bg-mask-1) 55%, transparent),
     0 6px 22px color-mix(in srgb, var(--dsw-alias-bg-mask-2) 80%, transparent);
   touch-action: none;
 }
 
-.mdp-surface[hidden] { display: none; }
+.mdp-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
 .mdp-surface[data-mode=mark] { cursor: crosshair; }
 .mdp-surface[data-mode=control] { cursor: pointer; }
 .mdp-surface:focus-visible {

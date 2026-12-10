@@ -33,64 +33,77 @@ export function notePosition(frame, container, mark, popover, gap = 8) {
   }
 }
 
-export function drawMarkers(canvas, frame, annotations, outline = {}) {
-  const context = canvas.getContext('2d')
-  const { width, height } = frame
+function prepareCanvas(canvas, { width, height }) {
   if (canvas.width !== width) canvas.width = width
   if (canvas.height !== height) canvas.height = height
-  context.drawImage(frame, 0, 0)
+  const context = canvas.getContext('2d')
+  context.clearRect(0, 0, width, height)
+  return context
+}
+
+function bounds(node, width, height) {
+  const left = Math.min(node.start.x, node.end.x) * width
+  const top = Math.min(node.start.y, node.end.y) * height
+  return [left, top, Math.abs(node.end.x - node.start.x) * width, Math.abs(node.end.y - node.start.y) * height]
+}
+
+export function drawLayoutGrid(canvas, frame, nodes, accent) {
+  const context = prepareCanvas(canvas, frame)
+  const { width, height } = frame
+  context.save()
+  context.lineWidth = Math.max(1, Math.min(width, height) / 320)
+  context.strokeStyle = accent
+  context.globalAlpha = 0.45
+  context.beginPath()
+  for (const node of nodes) context.rect(...bounds(node, width, height))
+  context.stroke()
+  context.restore()
+}
+
+function drawAnnotations(context, { width, height }, annotations, outline) {
   const unit = Math.max(2, Math.min(width, height) / 160)
   const accent = outline.accent || '#3d60d4'
   const marker = '#3150b8'
-  context.save()
-  const bounds = node => [node.start.x * width, node.start.y * height,
-    (node.end.x - node.start.x) * width, (node.end.y - node.start.y) * height]
-  context.lineWidth = unit / 2
-  context.strokeStyle = accent
-  context.globalAlpha = 0.5
-  outline.nodes?.forEach(node => context.strokeRect(...bounds(node)))
-  if (outline.highlight) {
-    const rect = bounds(outline.highlight)
-    context.globalAlpha = 0.18
-    context.fillStyle = accent
-    context.fillRect(...rect)
-    context.globalAlpha = 0.95
+  function drawOutline(rect, color) {
     context.lineWidth = unit * 1.25
     context.strokeStyle = '#fff'
     context.strokeRect(...rect)
-    context.lineWidth = unit * 0.85
-    context.strokeStyle = accent
+    context.lineWidth = unit * 0.65
+    context.strokeStyle = color
     context.strokeRect(...rect)
   }
-  context.globalAlpha = 1
-  context.lineWidth = unit
+  context.save()
+  if (outline.highlight) drawOutline(bounds(outline.highlight, width, height), accent)
   context.font = 'bold ' + (unit * 3.6) + 'px sans-serif'
   context.textAlign = 'center'
   context.textBaseline = 'middle'
   annotations.forEach((annotation, index) => {
     const active = outline.activeId != null && annotation.id === outline.activeId
-    const left = Math.min(annotation.start.x, annotation.end.x) * width
-    const top = Math.min(annotation.start.y, annotation.end.y) * height
-    const w = Math.abs(annotation.start.x - annotation.end.x) * width
-    const h = Math.abs(annotation.start.y - annotation.end.y) * height
+    const rect = bounds(annotation, width, height)
+    const [left, top, w, h] = rect
     const radius = unit * (active ? 2.9 : 2.55)
-    context.lineWidth = unit * (active ? 1.25 : 1)
-    context.strokeStyle = '#fff'
-    if (w > unit * 2 || h > unit * 2) {
-      context.strokeRect(left, top, w, h)
-      context.strokeStyle = active ? accent : marker
-      context.strokeRect(left + unit / 2, top + unit / 2, w, h)
-    }
+    if (w > unit * 2 || h > unit * 2) drawOutline(rect, active ? accent : marker)
     const x = Math.min(width - radius, Math.max(radius, left))
     const y = Math.min(height - radius, Math.max(radius, top))
     context.beginPath()
     context.arc(x, y, radius, 0, 2 * Math.PI)
     context.fillStyle = active ? accent : marker
     context.fill()
+    context.lineWidth = unit * (active ? 1.25 : 1)
     context.strokeStyle = '#fff'
     context.stroke()
     context.fillStyle = '#fff'
     context.fillText(String(annotation.id ?? index + 1), x, y)
   })
   context.restore()
+}
+
+export function drawAnnotationOverlay(canvas, frame, annotations, outline) {
+  drawAnnotations(prepareCanvas(canvas, frame), frame, annotations, outline)
+}
+
+export function drawMarkers(canvas, frame, annotations) {
+  const context = prepareCanvas(canvas, frame)
+  context.drawImage(frame, 0, 0)
+  drawAnnotations(context, frame, annotations, {})
 }

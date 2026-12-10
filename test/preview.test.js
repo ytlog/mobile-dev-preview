@@ -5,7 +5,7 @@ import { Readable } from 'node:stream'
 import test from 'node:test'
 import { androidInputPacket } from '../src/android.js'
 import { avcCodec } from '../src/client/video.js'
-import { notePosition, pointOnFrame, unrotate } from '../src/client/geometry.js'
+import { drawAnnotationOverlay, drawLayoutGrid, notePosition, pointOnFrame, unrotate } from '../src/client/geometry.js'
 import { hidUsage, inputQueue } from '../src/client/input.js'
 import { hitLayout, parentElement, similarPixels } from '../src/client/layout.js'
 import { createMobileHost, validateInput } from '../src/host.js'
@@ -70,6 +70,22 @@ test('layout snapping prefers closer then smaller elements and exposes their dis
   assert.equal(hitLayout(nodes, { x: 0.41, y: 0.5 }, radius), container)
   assert.equal(hitLayout([button], { x: 0.41, y: 0.5 }, radius), button)
   assert.equal(hitLayout(nodes, { x: 0.02, y: 0.1 }, radius), null)
+})
+
+test('layout and selection overlays draw outlines without filling the phone pixels', () => {
+  const operations = []
+  const context = Object.fromEntries(['clearRect', 'save', 'restore', 'beginPath', 'rect', 'stroke', 'strokeRect']
+    .map(method => [method, (...args) => operations.push([method, ...args])]))
+  const canvas = { getContext: () => context }
+  const frame = { width: 100, height: 200 }
+  const node = { start: { x: 0.1, y: 0.2 }, end: { x: 0.5, y: 0.6 } }
+  drawLayoutGrid(canvas, frame, [node, node], '#4789ff')
+  assert.equal(operations.filter(([method]) => method === 'rect').length, 2)
+  assert.equal(operations.filter(([method]) => method === 'stroke').length, 1)
+  operations.length = 0
+  drawAnnotationOverlay(canvas, frame, [], { highlight: node })
+  assert.deepEqual(operations.map(([method]) => method),
+    ['clearRect', 'save', 'strokeRect', 'strokeRect', 'restore'])
 })
 
 test('minor encoding differences match but a different page cannot reuse the layout', () => {

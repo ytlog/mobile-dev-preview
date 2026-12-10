@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   Button, Input, Menu, StateDot, Tooltip,
   IconChevronDownOutlineRegular, IconChevronLeftOutlineRegular, IconCopyOutlineRegular,
@@ -7,7 +7,7 @@ import {
   IconTrashOutlineRegular, IconWarningOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import { AnnotationPopup } from './annotation-popup.jsx'
-import { drawMarkers, pointOnFrame, unrotate } from './geometry.js'
+import { drawAnnotationOverlay, drawLayoutGrid, drawMarkers, pointOnFrame, unrotate } from './geometry.js'
 import { hidUsage, inputQueue } from './input.js'
 import { androidLayout, hitLayout, layoutTitle, matchesFrozenFrame, parentElement } from './layout.js'
 import { PreviewGlyph } from './preview-glyph.jsx'
@@ -161,6 +161,7 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
   const [adding, setAdding] = useState(false)
   const [text, setText] = useState('')
   const [layout, setLayout] = useState([])
+  const [layoutLoading, setLayoutLoading] = useState(false)
   const [layoutStatus, setLayoutStatus] = useState('')
   const [hovered, setHovered] = useState(null)
   const [showGrid, setShowGrid] = useState(false)
@@ -170,6 +171,9 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
   const [setupInstalling, setSetupInstalling] = useState('')
   const [setupError, setSetupError] = useState('')
   const canvas = useRef(null)
+  const gridCanvas = useRef(null)
+  const annotationCanvas = useRef(null)
+  const annotationFrame = useRef(0)
   const viewport = useRef(null)
   const visible = useRef(false)
   visible.current = tab.visible
@@ -280,6 +284,7 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     const released = detach()
     if (layoutCapture.current) {
       layoutCapture.current.abort()
+      setLayoutLoading(false)
       setLayoutStatus('')
     }
     setConnected(null)
@@ -449,7 +454,7 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     const abort = new AbortController()
     layoutCapture.current?.abort()
     layoutCapture.current = abort
-    setLayoutStatus('正在读取页面布局，可以直接拖框。')
+    setLayoutLoading(true)
     try {
       const { xml, picture } = await json('/sessions/' + info.id + '/layout', { signal: abort.signal })
       if (abort.signal.aborted) return
@@ -472,7 +477,10 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
         setLayoutStatus(failure.message + ' 可以手动框选。')
       }
     } finally {
-      if (layoutCapture.current === abort) layoutCapture.current = null
+      if (layoutCapture.current === abort) {
+        layoutCapture.current = null
+        if (!abort.signal.aborted) setLayoutLoading(false)
+      }
     }
   }
 
@@ -512,6 +520,7 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     setMarks([])
     setActiveMark(null)
     setLayout([])
+    setLayoutLoading(false)
     setHovered(null)
     setLayoutStatus('')
     setMode('preview')
@@ -520,10 +529,8 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     if (connected && ['snapshot', 'wda'].includes(connected.mode)) void grab()
   }
 
-  function currentPoint(event, outside = false) {
-    const target = canvas.current
-    return pointOnFrame(event.clientX, event.clientY, target.getBoundingClientRect(),
-      target.width, target.height, outside)
+  function currentPoint(event, outside = false, rect = canvas.current.getBoundingClientRect()) {
+    return pointOnFrame(event.clientX, event.clientY, rect, canvas.current.width, canvas.current.height, outside)
   }
 
   function touch(point, phase) {
@@ -531,24 +538,31 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     return { kind: 'pointer', phase, ...raw, width: geometry.current.width, height: geometry.current.height }
   }
 
-  function snapAt(event, point) {
+  function snapAt(event, point, rect) {
     if (!point || !layout.length || event.shiftKey) return null
     const target = canvas.current
-    const rect = target.getBoundingClientRect()
     const scale = Math.min(rect.width / target.width, rect.height / target.height)
     const element = hitLayout(layout, point, { x: 5 / (target.width * scale), y: 5 / (target.height * scale) })
     return event.altKey ? parentElement(element) : element
   }
 
-  function drawFrozen() {
+  function drawSelection() {
+    if (!frozen.current || !annotationCanvas.current) return
     const mark = tentative.current
     const drawn = pendingMark ? [...marks, pendingMark] :
       mark?.dragging ? [...marks, { ...mark, id: nextMarkId.current }] : marks
-    drawMarkers(canvas.current, frozen.current, drawn, {
-      nodes: showGrid ? layout : undefined,
+    drawAnnotationOverlay(annotationCanvas.current, frozen.current, drawn, {
       highlight: hovered,
       accent: getComputedStyle(canvas.current).color,
       activeId: activeMark,
+    })
+  }
+
+  function scheduleSelection() {
+    if (annotationFrame.current) return
+    annotationFrame.current = requestAnimationFrame(() => {
+      annotationFrame.current = 0
+      drawSelection()
     })
   }
 
@@ -556,13 +570,14 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     if (!ready || event.button !== 0 || (mode !== 'control' && mode !== 'mark')) return
     if (mode === 'mark' && pendingMark) return
     if (mode === 'control' && !geometry.current.valid) return
-    const point = currentPoint(event)
+    const rect = canvas.current.getBoundingClientRect()
+    const point = currentPoint(event, false, rect)
     if (!point) return
     event.preventDefault()
     event.currentTarget.focus()
     event.currentTarget.setPointerCapture(event.pointerId)
     if (mode === 'mark') {
-      const element = snapAt(event, point)
+      const element = snapAt(event, point, rect)
       setHovered(element)
       tentative.current = { id: event.pointerId, start: point, end: point,
         x: event.clientX, y: event.clientY, dragging: false, element }
@@ -574,22 +589,25 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
   }
 
   function move(event) {
-    if (mode === 'mark' && pendingMark) return
-    const point = currentPoint(event, true)
-    if (!point) return
+    if (mode === 'preview' || mode === 'mark' && pendingMark) return
+    const rect = canvas.current.getBoundingClientRect()
     if (mode === 'mark') {
       const mark = tentative.current
       if (mark?.id === event.pointerId) {
+        const point = currentPoint(event, true, rect)
+        if (!point) return
         mark.dragging ||= Math.hypot(event.clientX - mark.x, event.clientY - mark.y) >= 5
         if (mark.dragging) {
           mark.end = point
           setHovered(null)
-          drawFrozen()
+          scheduleSelection()
         }
       } else {
-        setHovered(snapAt(event, currentPoint(event)))
+        setHovered(snapAt(event, currentPoint(event, false, rect), rect))
       }
     } else if (mode === 'control' && pointer.current?.id === event.pointerId) {
+      const point = currentPoint(event, true, rect)
+      if (!point) return
       const input = touch(point, 'move')
       pointer.current.input = input
       operation.current?.queue?.push(input)
@@ -601,7 +619,7 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
       const mark = tentative.current
       tentative.current = null
       if (cancelled) {
-        drawFrozen()
+        scheduleSelection()
       } else {
         const end = currentPoint(event, true) || mark.end
         const dragging = mark.dragging || Math.hypot(event.clientX - mark.x, event.clientY - mark.y) >= 5
@@ -621,9 +639,19 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     }
   }
 
-  useEffect(() => {
-    if (draftActive.current && canvas.current && frozen.current) drawFrozen()
-  }, [marks, mode, layout, hovered, showGrid, activeMark, pendingMark])
+  useLayoutEffect(() => {
+    if (mode === 'mark' && layout.length && frozen.current) {
+      drawLayoutGrid(gridCanvas.current, frozen.current, layout, getComputedStyle(canvas.current).color)
+    }
+  }, [mode, layout])
+
+  useLayoutEffect(() => {
+    if (mode === 'mark') drawSelection()
+    return () => {
+      cancelAnimationFrame(annotationFrame.current)
+      annotationFrame.current = 0
+    }
+  }, [marks, mode, hovered, activeMark, pendingMark])
 
   useEffect(() => {
     if (!tab.visible || connected?.mode !== 'wda' || mode === 'mark') return
@@ -751,8 +779,9 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
           aria-pressed={marking} disabled={!ready} onClick={() => { if (!marking) freeze() }}>标注</Button>
       </div>
       <div className="mdp-context-actions">
-        {marking && !!layout.length && <Button size="sm" className="mdp-grid-toggle"
-          icon={<IconLayersOutlineRegular size={15} />} aria-pressed={showGrid}
+        {marking && (layoutLoading || !!layout.length) && <Button size="sm" className="mdp-grid-toggle"
+          icon={layoutLoading ? <StateDot state="ongoing" size={15} /> : <IconLayersOutlineRegular size={15} />}
+          disabled={layoutLoading} aria-busy={layoutLoading} aria-pressed={showGrid}
           onClick={() => setShowGrid(!showGrid)}>布局网格</Button>}
         {!marking && still && <ToolButton label="更新截图" icon={<IconRefreshOutlineRegular size={15} />} onClick={() => grab()} />}
         {mode === 'control' && <Button size="sm"
@@ -781,15 +810,20 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
                 onClick={() => connect(selected, true)}>仅截图</Button>}
             </div> : <span>请通过 USB 连接、解锁手机并授权</span>}
           </div>}
-          <canvas ref={canvas} className="mdp-surface" data-mode={mode} hidden={!ready}
-            tabIndex={0} aria-label="手机画面" onPointerDown={down} onPointerMove={move}
-            onPointerLeave={() => { if (marking) setHovered(null) }}
-            onPointerUp={event => up(event)} onPointerCancel={event => up(event, true)}
-            onLostPointerCapture={event => up(event, true)} onKeyDown={event => keyboard(event, true)}
-            onKeyUp={event => keyboard(event, false)} onBlur={releaseInput} />
+          <div className="mdp-frame" hidden={!ready}>
+            <canvas ref={canvas} className="mdp-surface" data-mode={mode}
+              tabIndex={0} aria-label="手机画面" onPointerDown={down} onPointerMove={move}
+              onPointerLeave={() => { if (marking) setHovered(null) }}
+              onPointerUp={event => up(event)} onPointerCancel={event => up(event, true)}
+              onLostPointerCapture={event => up(event, true)} onKeyDown={event => keyboard(event, true)}
+              onKeyUp={event => keyboard(event, false)} onBlur={releaseInput} />
+            <canvas ref={gridCanvas} className="mdp-overlay" aria-hidden="true" hidden={!marking || !showGrid || !layout.length} />
+            <canvas ref={annotationCanvas} className="mdp-overlay" aria-hidden="true" hidden={!marking} />
+          </div>
         </div>
         {marking && <div className="mdp-canvas-caption">
-          {layoutStatus ? <span className="mdp-status" role="status">{layoutStatus}</span> :
+          {layoutLoading ? <span className="mdp-status" role="status">正在读取布局，可以先拖动框选</span> :
+            layoutStatus ? <span className="mdp-status" role="status">{layoutStatus}</span> :
             <span className="mdp-layout-hint" title={layoutTitle(hovered)}>
               {hovered ? layoutTitle(hovered) : layout.length ? '点击吸附 · Option / Alt 选父级 · 拖动框选' : '点击打点或拖动框选'}
             </span>}

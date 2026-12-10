@@ -5,6 +5,7 @@ import { Readable } from 'node:stream'
 import test from 'node:test'
 import { androidInputPacket } from '../src/android.js'
 import { avcCodec } from '../src/client/video.js'
+import { createDraftAnnotations } from '../src/client/draft-annotations.js'
 import { drawAnnotationOverlay, drawLayoutGrid, notePosition, pointOnFrame, unrotate } from '../src/client/geometry.js'
 import { hidUsage, inputQueue } from '../src/client/input.js'
 import { hitLayout, parentElement, similarPixels } from '../src/client/layout.js'
@@ -86,6 +87,59 @@ test('layout and selection overlays draw outlines without filling the phone pixe
   drawAnnotationOverlay(canvas, frame, [], { highlight: node })
   assert.deepEqual(operations.map(([method]) => method),
     ['clearRect', 'save', 'strokeRect', 'strokeRect', 'restore'])
+})
+
+test('draft annotation sync retires a complete pair and leaves unrelated draft content alone', () => {
+  const released = []
+  const removed = []
+  const annotations = createDraftAnnotations({
+    releaseDraftAttachments: attachments => released.push(...attachments.map(({ id }) => id)),
+  })
+  const input = { draftRev: 1, draft: 'typed text', attachmentIds: ['other'], phase: 'plain' }
+  const sources = new Map()
+  const card = { isConnected: true, closest: () => null, querySelectorAll: () => sources.values() }
+  const actions = {
+    removeAttachment(id) { input.attachmentIds = input.attachmentIds.filter(existing => existing !== id) },
+  }
+  const unbind = annotations.bind('session', { card, actions, input: () => input })
+  const links = [1, 2, 3].map(number => {
+    const id = 'image-' + number
+    const quoteText = '> note ' + number
+    const summaryText = 'note with ' + id
+    const button = { click() {
+      input.draft = input.draft.replace('\n' + quoteText, '')
+      sources.delete(id)
+      input.draftRev++
+    } }
+    sources.set(id, {
+      children: [{ textContent: summaryText }],
+      closest: () => ({ querySelector: () => button }),
+    })
+    annotations.track('session', { attachments: [{ id }], draftRev: 2, quoteText, summaryText },
+      () => removed.push(id))
+    return { id, quoteText, button }
+  })
+  annotations.reconcile('session')
+  assert.deepEqual(removed, [])
+
+  input.draftRev = 2
+  input.draft += '\n' + links.map(link => link.quoteText).join('\n')
+  input.attachmentIds.push(...links.map(link => link.id))
+  input.phase = 'sending'
+  assert.throws(() => annotations.remove('session', links[0].id), /草稿正在提交/)
+  assert.equal(sources.size, 3)
+  input.phase = 'plain'
+
+  annotations.remove('session', links[0].id)
+  links[1].button.click()
+  actions.removeAttachment(links[2].id)
+  annotations.reconcile('session')
+  annotations.reconcile('session')
+  assert.equal(input.draft, 'typed text')
+  assert.deepEqual(input.attachmentIds, ['other'])
+  assert.deepEqual(released, links.map(link => link.id))
+  assert.deepEqual(removed, released)
+  unbind()
 })
 
 test('minor encoding differences match but a different page cannot reuse the layout', () => {

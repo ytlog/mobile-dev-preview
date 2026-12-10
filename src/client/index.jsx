@@ -1,12 +1,13 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
-  Button, Input, Menu, StateDot, Tooltip,
+  Button, Input, Menu, StateDot, Tooltip, formatQuoteText,
   IconChevronDownOutlineRegular, IconChevronLeftOutlineRegular, IconCopyOutlineRegular,
   IconCursorOutlineRegular, IconDownloadOutlineRegular, IconEditOutlineRegular, IconLayersOutlineRegular,
   IconRefreshOutlineRegular, IconScreenshotOutlineRegular, IconSettingsOutlineRegular,
   IconTrashOutlineRegular, IconWarningOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import { AnnotationPopup } from './annotation-popup.jsx'
+import { createDraftAnnotations } from './draft-annotations.js'
 import { drawAnnotationOverlay, drawLayoutGrid, drawMarkers, pointOnFrame, unrotate } from './geometry.js'
 import { hidUsage, inputQueue } from './input.js'
 import { androidLayout, hitLayout, layoutTitle, matchesFrozenFrame, parentElement } from './layout.js'
@@ -133,10 +134,11 @@ function addDraft(ctx, actions, sessionId, blob, device, mark) {
   }
   const label = '屏幕标注 #' + mark.id
   const title = deviceHeading(device) + ' · ' + label
-  const detail = elementDetail(mark)
   const body = mark.note || '请查看截图中标出的区域。'
-  const filename = 'mobile-mark-' + mark.id + '-' + Date.now() + '.png'
-  const text = [title, '截图：' + filename, detail && '元素：' + detail, body].filter(Boolean).join('\n')
+  const filename = 'mobile-mark-' + mark.id + '-' + crypto.randomUUID().slice(0, 8) + '.png'
+  const element = elementDetail(mark)
+  const detail = [element, filename].filter(Boolean).join(' · ')
+  const text = [title, '截图：' + filename, element && '元素：' + element, body].filter(Boolean).join('\n')
   const file = new File([blob], filename, { type: 'image/png' })
   const drafts = conversation.createDrafts(sessionId, [file], false)
   const ids = drafts.map(draft => draft.id)
@@ -150,11 +152,16 @@ function addDraft(ctx, actions, sessionId, blob, device, mark) {
     }
   } catch (error) {
     for (const id of ids) actions.removeAttachment(id)
+    conversation.releaseDraftAttachments(drafts)
     throw error
+  }
+  return {
+    attachments: drafts, draftRev: actions.captureInsertion().draftRev,
+    quoteText: formatQuoteText(text), summaryText: title + ' ' + detail,
   }
 }
 
-function Panel({ sessionId, useTabInfo, ctx, editors }) {
+function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
   const { tab } = useTabInfo()
   const [inventory, setInventory] = useState({ devices: [], errors: [], tools: {} })
   const [choice, setChoice] = useState('')
@@ -713,9 +720,13 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
       if (!visible.current || tab.signal.aborted || frozen.current !== frame) {
         throw new Error('请回到原会话后再加入草稿。')
       }
-      addDraft(ctx, editors.get(sessionId), sessionId, png, device, mark)
+      const link = addDraft(ctx, draftAnnotations.actions(sessionId), sessionId, png, device, mark)
+      const attachmentId = draftAnnotations.track(sessionId, link, () => {
+        setMarks(previous => previous.filter(item => item.attachmentId !== attachmentId))
+        setActiveMark(previous => previous === mark.id ? null : previous)
+      })
       nextMarkId.current++
-      setMarks(previous => [...previous, mark])
+      setMarks(previous => [...previous, { ...mark, attachmentId }])
       setPendingMark(null)
       notice('标注引用和截图已加入草稿')
     } catch (failure) {
@@ -863,10 +874,10 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
                 <span className="mdp-layout-hint" title={layoutTitle(mark.element)}>
                   {layoutTitle(mark.element, true) || '手动标注'}
                 </span>
-                <ToolButton label={'从预览移除标注 ' + mark.id} icon={<IconTrashOutlineRegular size={14} />}
+                <ToolButton label={'移除标注 ' + mark.id} icon={<IconTrashOutlineRegular size={14} />}
                   onClick={() => {
-                    if (activeMark === mark.id) setActiveMark(null)
-                    setMarks(previous => previous.filter(item => item.id !== mark.id))
+                    try { draftAnnotations.remove(sessionId, mark.attachmentId) }
+                    catch (failure) { setError(failure.message) }
                   }} />
               </div>
               {mark.note && <p className="mdp-annotation-note" title={mark.note}>{mark.note}</p>}
@@ -900,7 +911,7 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
 }
 
 export function apply(ctx) {
-  const editors = new Map()
+  const draftAnnotations = createDraftAnnotations(ctx.conversation)
   const visited = new Set()
   const sidebar = ctx.sidebarRight
 
@@ -931,15 +942,33 @@ export function apply(ctx) {
     return <ToolButton label="设备预览" icon={<PreviewGlyph size={16} />} onClick={openPreview} />
   }
 
-  function DeviceButton({ sessionId, inputActions }) {
+  function DeviceButton({ sessionId }) {
     useOpenPreviewOnce(sessionId)
-    useEffect(() => {
-      if (!sessionId || !inputActions) return
-      editors.set(sessionId, inputActions)
-      return () => { if (editors.get(sessionId) === inputActions) editors.delete(sessionId) }
-    }, [sessionId, inputActions])
     return <Button size="sm" className="mdp-composer-button" icon={<PreviewGlyph size={16} />}
       title="打开设备预览" onClick={openPreview}>设备预览</Button>
+  }
+
+  function DraftSync({ sessionId, inputActions, useInput }) {
+    const anchor = useRef(null)
+    const input = useInput(state => state)
+    const latest = useRef(null)
+    latest.current = input
+
+    useEffect(() => {
+      const card = anchor.current?.closest('[data-composer-card]')
+      if (!card) return
+      const unbind = draftAnnotations.bind(sessionId, { card, actions: inputActions, input: () => latest.current })
+      const observer = new MutationObserver(() => draftAnnotations.reconcile(sessionId))
+      const editor = card.querySelector('[data-composer-input]')
+      if (editor) observer.observe(editor, { childList: true, subtree: true })
+      return () => { observer.disconnect(); unbind() }
+    }, [sessionId, inputActions])
+
+    useEffect(() => {
+      draftAnnotations.reconcile(sessionId)
+    }, [sessionId, input.draftRev, input.attachmentIds, input.phase])
+
+    return <span ref={anchor} hidden />
   }
   ctx.effect(() => {
     const stylesheet = document.createElement('style')
@@ -954,7 +983,7 @@ export function apply(ctx) {
     }],
   }))
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register(
-    { name: 'sidebar.right.pane.tab', key: PACKAGE }, props => <Panel {...props} ctx={ctx} editors={editors} />,
+    { name: 'sidebar.right.pane.tab', key: PACKAGE }, props => <Panel {...props} ctx={ctx} draftAnnotations={draftAnnotations} />,
   )))
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register(
     { name: 'sidebar.right.pane.tab.title', key: PACKAGE }, function PreviewTitle({ useTabInfo }) {
@@ -964,6 +993,9 @@ export function apply(ctx) {
   )))
   ctx.effect(() => ctx.slots.inject('conversation.input.left', () => ctx.slots.register(
     { name: 'conversation.input.left', id: PACKAGE }, DeviceButton,
+  )))
+  ctx.effect(() => ctx.slots.inject('conversation.input.overlay', () => ctx.slots.register(
+    { name: 'conversation.input.overlay', id: PACKAGE }, DraftSync,
   )))
   ctx.effect(() => ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register(
     { name: 'conversation.session.header.utilities', id: PACKAGE }, PreviewShortcut,

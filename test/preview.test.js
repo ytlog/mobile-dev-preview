@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
+import { Readable } from 'node:stream'
 import test from 'node:test'
 import { androidInputPacket } from '../src/android.js'
 import { avcCodec } from '../src/client/video.js'
@@ -124,6 +125,26 @@ test('device HTTP routes reject missing auth, remote clients and non-owner peers
         { writeHead: status => { code = status }, end() {} }, peer)
       assert.equal(code, 403)
     }
+  } finally {
+    await host.close()
+  }
+})
+
+test('setup only dispatches predefined platform installs', async () => {
+  const host = createMobileHost()
+  try {
+    const request = Object.assign(Readable.from([Buffer.from('{"platform":"other","url":"https://example.invalid/tool"}')]), {
+      socket: { remoteAddress: '127.0.0.1' },
+      headers: { 'x-dsh-mobile-preview': '1', 'content-type': 'application/json' },
+      url: '/api/mobile-dev-preview/setup', method: 'POST',
+    })
+    let code, message
+    await host.handler(request, {
+      writeHead: status => { code = status },
+      end: result => { message = JSON.parse(result) },
+    }, { id: 'owner', principal: { kind: 'owner' } })
+    assert.equal(code, 422)
+    assert.equal(message.error, '请选择 Android 或 iPhone。')
   } finally {
     await host.close()
   }

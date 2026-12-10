@@ -25,6 +25,40 @@ export const style = `
 
 .mdp-panel *, .mdp-panel { box-sizing: border-box; }
 
+.mdp-setup {
+  display: grid;
+  flex: none;
+  gap: 8px;
+  max-height: min(54vh, 390px);
+  margin: 0 var(--mdp-inset) 8px;
+  padding: 9px 10px;
+  overflow: auto;
+  background: var(--mdp-layer);
+  border: var(--dsh-hairline-width, .5px) solid var(--mdp-line);
+  border-radius: var(--dsw-radius-md);
+}
+
+.mdp-setup-header, .mdp-setup-tabs, .mdp-setup-progress, .mdp-setup-command > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.mdp-setup-header h3 { flex: 1 0 auto; margin: 0; font: var(--dsw-font-xs-13); font-weight: 600; }
+.mdp-setup-tabs button[aria-pressed=true] { color: var(--mdp-accent); background: var(--mdp-tint); }
+.mdp-setup-checks { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.mdp-setup-checks li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 8px; }
+.mdp-setup-state { display: inline-flex; align-items: center; gap: 5px; color: var(--mdp-muted); }
+.mdp-setup-install, .mdp-setup-command { display: grid; justify-items: start; gap: 5px; min-width: 0; }
+.mdp-setup p { margin: 0; }
+.mdp-setup-error { color: var(--dsw-alias-state-error-primary); overflow-wrap: anywhere; }
+.mdp-setup-command code { max-width: 100%; padding: 5px; background: var(--mdp-stage); overflow-wrap: anywhere; }
+.mdp-setup summary { cursor: pointer; color: var(--dsw-alias-label-secondary); }
+.mdp-setup details ol { margin: 5px 0 0; padding-inline-start: 19px; }
+.mdp-setup details li + li { margin-block-start: 3px; }
+.mdp-setup a { color: var(--mdp-accent); text-decoration: underline; text-underline-offset: 2px; }
+
 .mdp-toolbar, .mdp-actionbar, .mdp-textbar {
   display: flex;
   flex: none;

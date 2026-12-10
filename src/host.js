@@ -4,6 +4,7 @@ import { pipeline } from 'node:stream/promises'
 import { androidDevices, startAndroid } from './android.js'
 import { iphoneDevices, iphoneScreenshot, startIphone } from './ios.js'
 import { adbPath, executable, iosTool } from './process.js'
+import { createSetup } from './setup.js'
 import { transcodeIphone } from './transcode.js'
 import { startWda, wdaTargets } from './wda.js'
 
@@ -59,6 +60,7 @@ const getConfig = (config) => ({
   pythonPath: config.pythonPath || process.env.DSH_MOBILE_PYTHON,
   goIosPath: config.goIosPath || process.env.DSH_MOBILE_GO_IOS,
   ffmpegPath: config.ffmpegPath || process.env.DSH_MOBILE_FFMPEG,
+  toolsDir: config.toolsDir,
   wdaTargets: wdaTargets(config.wdaTargets || process.env.DSH_MOBILE_WDA_TARGETS),
 })
 
@@ -66,6 +68,7 @@ export function createMobileHost(config = {}) {
   config = getConfig(config)
   const sessions = new Map()
   const reserved = new Map()
+  const setup = createSetup(config)
 
   async function listDevices() {
     const results = await Promise.allSettled([androidDevices(config), iphoneDevices(config)])
@@ -177,6 +180,13 @@ export function createMobileHost(config = {}) {
       if (resource === 'devices' && parts.length === 1 && method === 'GET') {
         return json(response, 200, await listDevices())
       }
+      if (resource === 'setup' && parts.length === 1) {
+        if (method === 'GET') return json(response, 200, await setup.report())
+        if (method === 'POST') {
+          const options = await body(request)
+          return json(response, 200, await setup.install(options?.platform))
+        }
+      }
       if (resource === 'sessions' && parts.length === 1 && method === 'POST') {
         const options = await body(request)
         const session = await start(peer.id, options.deviceId, options.snapshot === true, response)
@@ -267,7 +277,7 @@ export function createMobileHost(config = {}) {
       for (const [deviceId, controller] of reserved) {
         if (![...sessions.values()].some(session => session.device.id === deviceId)) controller.abort()
       }
-      await Promise.allSettled([...sessions.values()].map(end))
+      await Promise.allSettled([setup.close(), ...[...sessions.values()].map(end)])
     },
   }
 }

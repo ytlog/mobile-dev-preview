@@ -1,11 +1,12 @@
-import { randomBytes } from 'node:crypto'
-import { existsSync, readdirSync } from 'node:fs'
+import { createHash, randomBytes } from 'node:crypto'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { createConnection } from 'node:net'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { adbPath, childProcess, command, executable, sleep } from './process.js'
+import { managedPaths, SCRCPY_SHA256, SCRCPY_VERSION } from './tool-paths.js'
 
-export const SCRCPY_VERSION = '5.0.1'
+export { SCRCPY_VERSION } from './tool-paths.js'
 const ANDROID_KEYS = Object.freeze({
   Backspace: 67, Delete: 112, Enter: 66, Tab: 61, Escape: 4, Home: 3,
   ArrowUp: 19, ArrowDown: 20, ArrowLeft: 21, ArrowRight: 22,
@@ -23,12 +24,10 @@ export async function androidDevices(config) {
   })
 }
 
-function scrcpyServer(config) {
+export function scrcpyServer(config) {
   const explicit = config.scrcpyServerPath || process.env.SCRCPY_SERVER_PATH
-  if (explicit) {
-    if (!existsSync(explicit)) throw new Error('找不到配置的 scrcpy-server 文件。')
-    return explicit
-  }
+  try { if (explicit && statSync(explicit, { throwIfNoEntry: false })?.isFile()) return explicit } catch {}
+  const managed = managedPaths(config).scrcpy
   const executablePath = executable('scrcpy')
   const directories = [
     ...(executablePath ? [dirname(executablePath), join(dirname(executablePath), '..', 'share', 'scrcpy')] : []),
@@ -37,18 +36,26 @@ function scrcpyServer(config) {
   if (process.platform === 'darwin') {
     for (const root of [join(homedir(), 'Applications'), '/Applications']) {
       if (!existsSync(root)) continue
-      for (const name of readdirSync(root)) {
-        if (name.startsWith('scrcpy-') && name.endsWith('v' + SCRCPY_VERSION)) directories.push(join(root, name))
-      }
+      try {
+        for (const name of readdirSync(root)) {
+          if (name.startsWith('scrcpy-') && name.endsWith('v' + SCRCPY_VERSION)) directories.push(join(root, name))
+        }
+      } catch {}
     }
   }
+  const candidates = [managed]
   for (const directory of directories) {
     for (const name of ['scrcpy-server', 'scrcpy-server.jar', 'scrcpy-server-v' + SCRCPY_VERSION]) {
-      const path = join(directory, name)
-      if (existsSync(path)) return path
+      candidates.push(join(directory, name))
     }
   }
-  throw new Error('找不到 scrcpy 5.0.1 服务端。请设置 DSH_MOBILE_SCRCPY_SERVER。')
+  return candidates.find(path => {
+    try {
+      const stat = statSync(path, { throwIfNoEntry: false })
+      return stat?.isFile() && stat.size < 4 * 1024 * 1024 &&
+        createHash('sha256').update(readFileSync(path)).digest('hex') === SCRCPY_SHA256
+    } catch { return false }
+  })
 }
 
 function connect(port, waitForDummy) {
@@ -146,6 +153,7 @@ export async function startAndroid(device, config, signal) {
   const adb = adbPath(config)
   if (!adb) throw new Error('找不到 Android SDK 的 adb。')
   const server = scrcpyServer(config)
+  if (!server) throw new Error('找不到 scrcpy 5.0.1 服务端。请打开「环境配置」安装或查看手动配置。')
   const scid = (randomBytes(4).readUInt32BE() & 0x7fff_ffff).toString(16).padStart(8, '0')
   const remote = '/data/local/tmp/dsh-mobile-' + scid + '.jar'
   const args = ['-s', device.serial]

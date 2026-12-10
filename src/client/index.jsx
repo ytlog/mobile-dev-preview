@@ -3,13 +3,15 @@ import {
   Button, Input, Menu, StateDot, Tooltip,
   IconChevronDownOutlineRegular, IconChevronLeftOutlineRegular, IconCopyOutlineRegular,
   IconCursorOutlineRegular, IconDownloadOutlineRegular, IconEditOutlineRegular, IconLayersOutlineRegular,
-  IconRefreshOutlineRegular, IconScreenshotOutlineRegular, IconTrashOutlineRegular, IconWarningOutlineRegular,
+  IconRefreshOutlineRegular, IconScreenshotOutlineRegular, IconSettingsOutlineRegular,
+  IconTrashOutlineRegular, IconWarningOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import { AnnotationPopup } from './annotation-popup.jsx'
 import { drawMarkers, pointOnFrame, unrotate } from './geometry.js'
 import { hidUsage, inputQueue } from './input.js'
 import { androidLayout, hitLayout, layoutTitle, matchesFrozenFrame, parentElement } from './layout.js'
 import { PreviewGlyph } from './preview-glyph.jsx'
+import { SetupPanel } from './setup-panel.jsx'
 import { style } from './style.js'
 import { monitorVideo } from './video.js'
 
@@ -156,6 +158,11 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
   const [layoutStatus, setLayoutStatus] = useState('')
   const [hovered, setHovered] = useState(null)
   const [showGrid, setShowGrid] = useState(false)
+  const [environment, setEnvironment] = useState(null)
+  const [setupOpen, setSetupOpen] = useState(false)
+  const [setupChecking, setSetupChecking] = useState(false)
+  const [setupInstalling, setSetupInstalling] = useState('')
+  const [setupError, setSetupError] = useState('')
   const canvas = useRef(null)
   const viewport = useRef(null)
   const visible = useRef(false)
@@ -173,6 +180,7 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
   const layoutCapture = useRef(null)
   const nextMarkId = useRef(1)
   const inserting = useRef(false)
+  const checkedEnvironment = useRef(false)
 
   async function refresh(signal) {
     try {
@@ -184,6 +192,52 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
       if (!signal?.aborted) setError(failure.message)
     }
   }
+
+  async function checkEnvironment(signal, showWhenNeeded = false) {
+    setSetupChecking(true)
+    try {
+      const report = await json('/setup', { signal })
+      if (signal?.aborted) return
+      setEnvironment(report)
+      if (showWhenNeeded && (report.android?.adb === 'missing' || report.android?.scrcpy === 'missing')) {
+        setSetupOpen(true)
+      }
+      checkedEnvironment.current = true
+    } catch (failure) {
+      if (!signal?.aborted) setSetupError(failure.message)
+    } finally {
+      if (!signal?.aborted) setSetupChecking(false)
+    }
+  }
+
+  async function installEnvironment(platform) {
+    if (setupInstalling) return
+    setSetupInstalling(platform)
+    setSetupError('')
+    try {
+      setEnvironment(await post('/setup', { platform }))
+      await refresh()
+    } catch (failure) {
+      setSetupError(failure.message)
+      await checkEnvironment()
+    } finally {
+      setSetupInstalling('')
+    }
+  }
+
+  useEffect(() => {
+    if (!tab.visible || checkedEnvironment.current) return
+    const abort = new AbortController()
+    void checkEnvironment(abort.signal, true)
+    return () => abort.abort()
+  }, [tab.visible])
+
+  useEffect(() => {
+    if (!tab.visible || !setupOpen || !environment?.installing || setupInstalling) return
+    const abort = new AbortController()
+    const timer = setTimeout(() => { void checkEnvironment(abort.signal) }, 1800)
+    return () => { abort.abort(); clearTimeout(timer) }
+  }, [tab.visible, setupOpen, environment, setupInstalling])
 
   useEffect(() => {
     if (!tab.visible) return
@@ -319,6 +373,8 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
       if (operation.current === current) {
         setError(failure.message)
         setStatus('连接失败')
+        if (device.platform === 'android' && /scrcpy|Android SDK/.test(failure.message)) setSetupOpen(true)
+        if (device.platform === 'ios') setSetupOpen(true)
         await stop()
       }
     } finally {
@@ -607,6 +663,11 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
           if (connected && connected.device.id !== next.id) void connect(next)
         }} />
       <ToolButton label="刷新" icon={<IconRefreshOutlineRegular size={15} />} disabled={busy} onClick={() => refresh()} />
+      <ToolButton label="环境配置" icon={<IconSettingsOutlineRegular size={15} />} aria-expanded={setupOpen}
+        onClick={() => {
+          setSetupOpen(!setupOpen)
+          if (!setupOpen) { setSetupError(''); void checkEnvironment() }
+        }} />
       {connected && <Button size="sm" className="mdp-disconnect" disabled={busy}
         onClick={async () => { await stop(); notice('已断开设备') }}>断开</Button>}
     </div>
@@ -639,6 +700,10 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
       <IconWarningOutlineRegular size={15} />
       <span>{[error, ...inventory.errors].filter(Boolean).join('\n')}</span>
     </div>}
+    {setupOpen && <SetupPanel report={environment} checking={setupChecking} error={setupError}
+      installing={setupInstalling} initialTab={selected?.platform === 'ios' ? 'ios' : 'android'}
+      onCheck={() => { setSetupError(''); void checkEnvironment(); void refresh() }}
+      onInstall={installEnvironment} onClose={() => setSetupOpen(false)} />}
     {!marking && status && !pending && !error && <p className="mdp-notice mdp-status" role="status">{status}</p>}
     <div className="mdp-workspace" data-marking={marking}>
       <div className="mdp-viewport" ref={viewport}>

@@ -187,8 +187,12 @@ test('remote shortcuts only select available device buttons and preserve Android
   assert.equal(shortcutKey({ ...combo, code: 'KeyB' }, Object.keys(iphoneButtons)), undefined)
   assert.equal(shortcutKey({ ...combo, shiftKey: false, code: 'KeyH' }, Object.keys(iphoneButtons)), undefined)
   assert.equal(shortcutKey({ ...combo, code: 'ArrowUp' }, Object.keys(iphoneButtons)), 'VolumeUp')
+  assert.equal(shortcutKey({ ...combo, code: 'KeyP' }, Object.keys(androidButtons)), 'Power')
+  assert.equal(shortcutKey({ ...combo, code: 'KeyV' }, Object.keys(androidButtons)), 'VolumeMute')
+  assert.equal(shortcutKey({ ...combo, code: 'KeyP' }, Object.keys(iphoneButtons)), undefined)
+  assert.equal(shortcutKey({ ...combo, code: 'KeyV' }, Object.keys(iphoneButtons)), undefined)
   for (const [key, value] of [['Back', 4], ['Home', 3], ['Menu', 82], ['RecentApps', 187],
-    ['VolumeDown', 25], ['VolumeUp', 24], ['Lock', 223]]) {
+    ['VolumeDown', 25], ['VolumeUp', 24], ['VolumeMute', 164], ['Power', 26], ['Lock', 223]]) {
     const packet = androidInputPacket(validateInput({ kind: 'key', key }))
     assert.deepEqual([packet.readUInt32BE(2), packet.readUInt32BE(16), packet[1], packet[15]], [value, value, 0, 1])
   }

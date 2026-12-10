@@ -3,7 +3,7 @@ import {
   Button, Input, Menu, StateDot, Tooltip, formatQuoteText,
   IconChevronDownOutlineRegular, IconChevronLeftOutlineRegular, IconCopyOutlineRegular,
   IconCursorOutlineRegular, IconDownloadOutlineRegular, IconEditOutlineRegular, IconEllipsisOutlineRegular,
-  IconFolderOpenOutlineRegular, IconLayersOutlineRegular,
+  IconLayersOutlineRegular,
   IconRefreshOutlineRegular, IconScreenshotOutlineRegular, IconSettingsOutlineRegular,
   IconTrashOutlineRegular, IconWarningOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -73,20 +73,24 @@ function ToolButton({ label, icon, ...props }) {
 
 function DeviceButtons({ buttons, onPress }) {
   const [open, setOpen] = useState(false)
-  const more = buttons.filter(key => ['VolumeDown', 'VolumeUp', 'Lock'].includes(key))
+  const navigation = buttons.filter(key => ['Back', 'Home', 'Menu', 'RecentApps'].includes(key))
+  const hardware = buttons.filter(key => !navigation.includes(key))
+  const modifiers = /^Mac/.test(navigator.platform) ? ['⌥', '⇧'] : ['Alt', 'Shift']
   return <div className="mdp-device-buttons" role="group" aria-label="设备按键">
-    {buttons.filter(key => !more.includes(key)).map(key => {
+    {navigation.map(key => {
       const { label, hint } = deviceCommand(key)
       return <Button size="sm" key={key} title={'Alt/Option + Shift + ' + hint}
         aria-keyshortcuts={'Alt+Shift+' + hint} onClick={() => onPress(key)}>{label}</Button>
     })}
-    {!!more.length && <Menu open={open} onClose={() => setOpen(false)}
+    {!!hardware.length && <Menu open={open} onClose={() => setOpen(false)}
       onSelect={key => { setOpen(false); onPress(key) }} portal autoFocus
-      anchor={<Button size="sm" aria-label="更多设备按键" aria-haspopup="menu" aria-expanded={open}
-        icon={<IconEllipsisOutlineRegular size={15} />} onClick={() => setOpen(!open)}>更多按键</Button>}
-      items={more.map(key => ({ id: key, label: <span className="mdp-key-item">
-        {deviceCommand(key).label}<kbd>Alt/Option + Shift + {deviceCommand(key).hint}</kbd>
-      </span> }))} />}
+      anchor={<Button size="sm" aria-haspopup="menu" aria-expanded={open}
+        icon={<IconEllipsisOutlineRegular size={15} />} onClick={() => setOpen(!open)}>硬件按键</Button>}
+      items={hardware.map(key => {
+        const { label, code, hint } = deviceCommand(key)
+        return { id: key, label, shortcut: { keys: [...modifiers, hint],
+          aria: 'Alt+Shift+' + (code.startsWith('Arrow') ? code : hint) } }
+      })} />}
   </div>
 }
 
@@ -316,8 +320,14 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
 
   async function capture(action) {
     const current = operation.current
+    if (!current?.info || draftActive.current || !canPreview()) return
+    if (action === 'files' && current.info.files) {
+      const id = current.info.id
+      setFileSession(open => open === id ? null : id)
+      return
+    }
     const source = canvas.current
-    if (!source || !current?.info || !ready || draftActive.current || !canPreview()) return
+    if (!source || !ready) return
     try {
       if (action === 'screenshot') {
         downloadBlob(await canvasBlob(source), captureFilename('screenshot', 'png'))
@@ -901,12 +911,10 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
           disabled={layoutLoading} aria-busy={layoutLoading} aria-pressed={showGrid}
           onClick={() => setShowGrid(!showGrid)}>布局网格</Button>}
         {!marking && still && <ToolButton label="更新截图" icon={<IconRefreshOutlineRegular size={15} />} onClick={() => grab()} />}
-        {!marking && connected?.files && <Button size="sm" aria-label="设备文件" aria-expanded={filesOpen}
-          icon={<IconFolderOpenOutlineRegular size={15} />}
-          onClick={() => setFileSession(filesOpen ? null : connected.id)}>文件</Button>}
-        {!marking && ready && connected && <CaptureControls key={connected.id}
-          canRecord={connected.mode !== 'snapshot' && canRecordCanvas(canvas.current)}
+        {!marking && connected && (ready || connected.files) && <CaptureControls key={connected.id}
+          ready={ready} canRecord={ready && connected.mode !== 'snapshot' && canRecordCanvas(canvas.current)}
           canOpenCamera={connected.camera} openingCamera={cameraOpening === connected.id}
+          hasFiles={!!connected.files} filesOpen={filesOpen}
           recording={recording} onAction={capture} onStop={finishRecording} />}
       </div>
     </div>}

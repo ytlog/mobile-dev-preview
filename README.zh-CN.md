@@ -59,16 +59,18 @@ dsh plugin --profile desktop add "/absolute/path/dsh-mobile-dev-preview-0.1.0.tg
 
 ## 设备按键和文件
 
-在右栏打开「操作」即可点击设备按键。让手机画面获得焦点后，可用 **Alt/Option + Shift** 加下表字母或方向键。
+在右栏打开「操作」，然后打开「硬件按键」可调节音量或使用电源键。在操作模式下让手机画面获得焦点，可用 **Alt/Option + Shift** 加下表字母或方向键。
 
 | 按键 | 操作 | 支持的连接 |
 | --- | --- | --- |
 | B、M、S | 分别对应返回、菜单、最近任务 | Android |
 | H | 主屏幕 | Android、CoreDevice、WDA |
 | ↓ / ↑ | 降低 / 提高音量 | Android、CoreDevice、WDA 真机 |
+| V | 切换扬声器静音 | Android |
+| P | 短按电源键，亮屏或锁屏 | Android |
 | L | 锁屏 | Android、CoreDevice |
 
-点击「文件」可浏览目录，并将单个不超过 32 MiB 的文件下载到桌面端或浏览器的下载位置。Android 使用共享存储，iOS 模拟器使用自己的媒体目录。已信任本机的 USB iPhone 通过 Apple File Conduit（AFC）访问媒体目录，需要插件管理的 pymobiledevice3，或通过 `DSH_MOBILE_PYTHON` 指定已安装 pymobiledevice3 的 Python。
+点击「采集 → 设备文件」可浏览目录，并将单个不超过 32 MiB 的文件下载到桌面端或浏览器的下载位置。Android 使用共享存储，iOS 模拟器使用自己的媒体目录。已信任本机的 USB iPhone 通过 Apple File Conduit（AFC）访问媒体目录，需要插件管理的 pymobiledevice3，或通过 `DSH_MOBILE_PYTHON` 指定已安装 pymobiledevice3 的 Python。
 
 Android 导航键参考 [scrcpy 快捷键](https://github.com/Genymobile/scrcpy/blob/master/doc/shortcuts.md)，iPhone 使用 [pymobiledevice3 屏幕控制](https://doronz88.github.io/pymobiledevice3/latest/guides/screen-mirroring/)及其 [AFC 文件接口](https://doronz88.github.io/pymobiledevice3/latest/cli/afc/)。
 
@@ -78,7 +80,7 @@ Android 导航键参考 [scrcpy 快捷键](https://github.com/Genymobile/scrcpy/
 
 - **保存截图**将当前设备画面下载为 PNG。需要带标注的版本时，在标注界面选择「导出 PNG」。
 - **开始录屏**只录制设备画面，视频为静音。点击计时按钮停止并下载，格式由客户端编码器决定，可为 MP4 或 WebM。单段最长五分钟。切换设备、断开连接或进入标注时会停止并保存当前片段。退出 Harness 前请先停止录制。
-- **打开相机**会启动已连接的 Android 设备上的相机。在预览里点击相机快门，再从「文件」打开相机应用实际使用的目录下载，常见目录是 `DCIM` 或 `Pictures`。iPhone 可在手机上拍摄，再通过可访问的媒体目录下载。
+- **打开相机**会启动已连接的 Android 设备上的相机。在预览里点击相机快门，再通过「采集 → 设备文件」打开相机应用实际使用的目录下载，常见目录是 `DCIM` 或 `Pictures`。iPhone 可在手机上拍摄，再通过可访问的媒体目录下载。
 
 Android 和 iPhone 实时预览可以录屏。WDA 和 iOS 模拟器录制的是定时更新的截图。旧版 iPhone 的单张截图模式可以保存 PNG。
 

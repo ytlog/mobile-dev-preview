@@ -197,15 +197,7 @@ button.mdp-composer-button {
   white-space: nowrap;
 }
 
-.mdp-key-item {
-  display: flex;
-  flex: 1;
-  gap: 14px;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.mdp-key-item kbd, .mdp-file-size {
+.mdp-file-size {
   color: var(--dsw-alias-label-secondary);
   font: var(--dsw-font-xxxs-11);
   white-space: nowrap;

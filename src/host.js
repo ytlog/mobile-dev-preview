@@ -169,7 +169,8 @@ export function createMobileHost(config = {}) {
     const signal = AbortSignal.any([session.abort.signal, streamAbort.signal])
     response.once('close', onClose)
     session.activeStream = true
-    response.setHeader('cache-control', 'no-store')
+    // Harness gzip can buffer small video packets for seconds on mostly static screens.
+    response.setHeader('cache-control', 'no-store, no-transform')
     response.setHeader('content-type', mp4 ? 'video/mp4' : 'application/octet-stream')
     try {
       if (connection.video) {

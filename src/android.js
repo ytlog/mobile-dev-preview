@@ -203,6 +203,16 @@ export async function startAndroid(device, config, signal) {
       video,
       ended: processHandle.stopped,
       layout: requestSignal => captureLayout(run, requestSignal),
+      async openCamera(requestSignal) {
+        try {
+          const { stdout, stderr } = await run(['shell', 'am', 'start', '-a', 'android.media.action.STILL_IMAGE_CAMERA'],
+            { signal: requestSignal, timeout: 5000 })
+          if (/(?:^|\n)Error:/u.test(stdout + '\n' + stderr)) throw new Error('camera launch failed')
+        } catch {
+          requestSignal.throwIfAborted()
+          throw new Error('无法打开 Android 相机。请解锁设备并检查设备上的相机应用。')
+        }
+      },
       input(input) {
         if (control.destroyed) throw new Error('设备触控连接已关闭。')
         return new Promise((resolve, reject) => {

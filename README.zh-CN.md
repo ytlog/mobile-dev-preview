@@ -72,6 +72,16 @@ dsh plugin --profile desktop add "/absolute/path/dsh-mobile-dev-preview-0.1.0.tg
 
 Android 导航键参考 [scrcpy 快捷键](https://github.com/Genymobile/scrcpy/blob/master/doc/shortcuts.md)，iPhone 使用 [pymobiledevice3 屏幕控制](https://doronz88.github.io/pymobiledevice3/latest/guides/screen-mirroring/)及其 [AFC 文件接口](https://doronz88.github.io/pymobiledevice3/latest/cli/afc/)。
 
+## 截图、录屏和拍照
+
+设备画面显示后，点击右栏「采集」。
+
+- **保存截图**将当前设备画面下载为 PNG。需要带标注的版本时，在标注界面选择「导出 PNG」。
+- **开始录屏**只录制设备画面，视频为静音。点击计时按钮停止并下载，格式由客户端编码器决定，可为 MP4 或 WebM。单段最长五分钟。切换设备、断开连接或进入标注时会停止并保存当前片段。退出 Harness 前请先停止录制。
+- **打开相机**会启动已连接的 Android 设备上的相机。在预览里点击相机快门，再从「文件」打开相机应用实际使用的目录下载，常见目录是 `DCIM` 或 `Pictures`。iPhone 可在手机上拍摄，再通过可访问的媒体目录下载。
+
+Android 和 iPhone 实时预览可以录屏。WDA 和 iOS 模拟器录制的是定时更新的截图。旧版 iPhone 的单张截图模式可以保存 PNG。
+
 ## 手动配置
 
 要单独验证 iPhone 的采集链路，请连接已配对的手机并运行以下命令。验证后停止测试进程，再打开 Harness 预览。占用相机或麦克风的应用可能影响 iOS 实时镜像，必要时可切换到截图。

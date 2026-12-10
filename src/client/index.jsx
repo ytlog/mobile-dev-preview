@@ -9,6 +9,8 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import { deviceCommand, shortcutKey } from '../device-commands.js'
 import { AnnotationPopup } from './annotation-popup.jsx'
+import { canRecordCanvas, canvasBlob, captureFilename, downloadBlob, recordCanvas } from './capture.js'
+import { CaptureControls } from './capture-controls.jsx'
 import { DeviceFiles } from './device-files.jsx'
 import { createDraftAnnotations } from './draft-annotations.js'
 import { drawAnnotationOverlay, drawLayoutGrid, drawMarkers, pointOnFrame, unrotate } from './geometry.js'
@@ -48,9 +50,6 @@ const remove = async (info) => {
     method: 'DELETE', keepalive: true, signal: AbortSignal.timeout(5000),
   }).catch(() => {})
 }
-const canvasBlob = canvas => new Promise((resolve, reject) =>
-  canvas.toBlob(value => value ? resolve(value) : reject(new Error('无法导出画面。')), 'image/png'))
-
 function deviceDetail(device, devices) {
   const platform = device.platform === 'android' ? 'Android' : 'iOS'
   const duplicate = devices.some(other => other.id !== device.id &&
@@ -212,6 +211,9 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
   const [setupInstalling, setSetupInstalling] = useState('')
   const [setupError, setSetupError] = useState('')
   const [fileSession, setFileSession] = useState(null)
+  const [recording, setRecording] = useState(null)
+  const [cameraOpening, setCameraOpening] = useState(null)
+  const activeRecording = useRef(null)
   const canvas = useRef(null)
   const gridCanvas = useRef(null)
   const annotationCanvas = useRef(null)
@@ -304,6 +306,51 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
 
   function notice(message) { setStatus(message); setError('') }
 
+  function finishRecording() {
+    const active = activeRecording.current
+    if (!active || active.stopping) return
+    active.stopping = true
+    setRecording(previous => previous && { ...previous, saving: true })
+    active.stop()
+  }
+
+  async function capture(action) {
+    const current = operation.current
+    const source = canvas.current
+    if (!source || !current?.info || !ready || draftActive.current || !canPreview()) return
+    try {
+      if (action === 'screenshot') {
+        downloadBlob(await canvasBlob(source), captureFilename('screenshot', 'png'))
+        setStatus('截图已保存')
+      } else if (action === 'camera' && current.info.camera && cameraOpening !== current.info.id) {
+        const id = current.info.id
+        setCameraOpening(id)
+        try {
+          releaseInput()
+          await post('/sessions/' + id + '/camera', {}, { signal: current.abort.signal })
+          if (operation.current === current) canvas.current?.focus({ preventScroll: true })
+        } finally {
+          setCameraOpening(previous => previous === id ? null : previous)
+        }
+      } else if (action === 'record' && !activeRecording.current && current.info.mode !== 'snapshot' && canRecordCanvas(source)) {
+        const active = recordCanvas(source)
+        activeRecording.current = active
+        setRecording({ started: Date.now(), saving: false })
+        try {
+          const blob = await active.done
+          const extension = blob.type.startsWith('video/mp4') ? 'mp4' : 'webm'
+          downloadBlob(blob, captureFilename('recording', extension))
+          setStatus('录屏已保存')
+        } finally {
+          activeRecording.current = null
+          setRecording(null)
+        }
+      }
+    } catch (failure) {
+      if (action !== 'camera' || !current.abort.signal.aborted) setError(failure.message)
+    }
+  }
+
   function releaseInput() {
     const queue = operation.current?.queue
     if (pointer.current) queue?.push({ ...pointer.current.input, phase: 'up' })
@@ -314,6 +361,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
   }
 
   function detach() {
+    finishRecording()
     const previous = operation.current
     if (!previous) return releasing.current
     releaseInput()
@@ -534,6 +582,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
 
   function freeze() {
     if (!ready || !canvas.current || !connected) return
+    finishRecording()
     setFileSession(null)
     releaseInput()
     draftActive.current = true
@@ -795,10 +844,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
       const image = document.createElement('canvas')
       drawMarkers(image, frozen.current, marks)
       const png = await canvasBlob(image)
-      const url = URL.createObjectURL(png)
-      const download = Object.assign(document.createElement('a'), { href: url, download: 'mobile-preview.png' })
-      download.click()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      downloadBlob(png, 'mobile-preview.png')
     } catch (failure) {
       setError(failure.message)
     }
@@ -858,6 +904,10 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
         {!marking && connected?.files && <Button size="sm" aria-label="设备文件" aria-expanded={filesOpen}
           icon={<IconFolderOpenOutlineRegular size={15} />}
           onClick={() => setFileSession(filesOpen ? null : connected.id)}>文件</Button>}
+        {!marking && ready && connected && <CaptureControls key={connected.id}
+          canRecord={connected.mode !== 'snapshot' && canRecordCanvas(canvas.current)}
+          canOpenCamera={connected.camera} openingCamera={cameraOpening === connected.id}
+          recording={recording} onAction={capture} onStop={finishRecording} />}
       </div>
     </div>}
     {mode === 'control' && !!connected?.buttons?.length &&

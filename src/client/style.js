@@ -190,6 +190,13 @@ button.mdp-composer-button {
   background: var(--mdp-stage);
 }
 
+.mdp-panel .mdp-recording {
+  color: var(--dsw-alias-state-error-primary);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 9%, transparent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .mdp-key-item {
   display: flex;
   flex: 1;

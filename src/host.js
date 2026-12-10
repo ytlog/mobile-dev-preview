@@ -216,6 +216,7 @@ export function createMobileHost(config = {}) {
         if (!session) return json(response, 409, { error: '手机正在另一个窗口预览。点击「连接手机」可切换到这里。' })
         return json(response, 201, { id: session.id, mode: session.connection.mode,
           h264Fallback: session.connection.hasH264Fallback === true, layout: !!session.connection.layout,
+          camera: !!session.connection.openCamera,
           buttons: session.connection.buttons || [],
           files: session.files ? { root: session.files.root, maxBytes: FILE_LIMIT } : undefined })
       }
@@ -248,6 +249,17 @@ export function createMobileHost(config = {}) {
         const picture = await connection.screenshot(session.abort.signal)
         response.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' })
         return response.end(picture)
+      }
+      if (action === 'camera' && method === 'POST' && connection.openCamera) {
+        if (session.openingCamera) return json(response, 409, { error: '相机正在打开。' })
+        session.openingCamera = true
+        try {
+          await connection.openCamera(session.abort.signal)
+          if (!response.destroyed) return json(response, 200, {})
+        } finally {
+          session.openingCamera = false
+        }
+        return
       }
       if (action === 'layout' && method === 'GET' && connection.layout) {
         if (session.layoutPending) return json(response, 409, { error: '正在读取设备布局。' })

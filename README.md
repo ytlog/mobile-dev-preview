@@ -72,6 +72,16 @@ Choose **Files** (文件) to browse and download files up to 32 MiB. Android exp
 
 The Android navigation shortcuts follow [scrcpy's key conventions](https://github.com/Genymobile/scrcpy/blob/master/doc/shortcuts.md). iPhone controls and Media access use [pymobiledevice3](https://doronz88.github.io/pymobiledevice3/latest/guides/screen-mirroring/) and [AFC](https://doronz88.github.io/pymobiledevice3/latest/cli/afc/).
 
+## Screenshots, screen recordings, and photos
+
+Open **Capture** (采集) when a device preview is visible.
+
+- **Save screenshot** downloads the current device frame as a PNG. Use **Export PNG** in annotation mode for the marked version.
+- **Start screen recording** records only the device image, with no audio. Click the timer to stop and download an MP4 or WebM, depending on the browser’s encoder. A recording lasts up to five minutes. Switching devices, disconnecting, or entering annotation mode stops and saves the current clip. Stop recording before quitting Harness.
+- **Open camera** launches the camera app on connected Android devices. Use its on-screen shutter and retrieve the photo from **Files** in the folder chosen by the camera app, commonly `DCIM` or `Pictures`. On iPhone, use the device camera and retrieve photos through the Media directory when available.
+
+Android and iPhone live previews support recording. WDA and iOS Simulator recordings use their periodic screenshots. Older iPhones in single-screenshot mode can save PNGs.
+
 ## Manual configuration
 
 To check the iPhone capture pipeline independently of Harness, run the following commands with a paired phone connected. Stop the test server before opening the Harness preview. Apps using the camera or microphone can interfere with live iOS mirroring. Switch to screenshots when needed.

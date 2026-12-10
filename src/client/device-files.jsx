@@ -3,6 +3,7 @@ import {
   Button, IconChevronLeftOutlineRegular, IconCloseOutlineRegular, IconDownloadOutlineRegular,
   IconFolderOpenOutlineRegular, IconRefreshOutlineRegular, StateDot,
 } from '@deepseek-ai/dsh-client-ui-primitives'
+import { downloadBlob } from './capture.js'
 
 function formatSize(bytes) {
   if (bytes < 1024) return bytes + ' B'
@@ -56,9 +57,7 @@ export function DeviceFiles({ session, load, request, onClose }) {
       }
       const file = await response.blob()
       if (abort.signal.aborted) return
-      const url = URL.createObjectURL(file)
-      Object.assign(document.createElement('a'), { href: url, download: entry.name }).click()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      downloadBlob(file, entry.name)
       setNotice('已下载 ' + entry.name)
     } catch (failure) {
       if (!abort.signal.aborted) setError(failure.message)

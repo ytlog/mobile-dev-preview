@@ -16,10 +16,10 @@ npm test
 npm pack
 ```
 
-在 Harness 的「插件」页面安装 `npm pack` 生成的 `dsh-mobile-dev-preview-0.7.5.tgz`，也可以使用桌面端内置 CLI 安装。
+在 Harness 的「插件」页面安装 `npm pack` 生成的 `dsh-mobile-dev-preview-0.1.0.tgz`，也可以使用桌面端内置 CLI 安装。
 
 ```sh
-dsh plugin --profile desktop add "/absolute/path/dsh-mobile-dev-preview-0.7.5.tgz"
+dsh plugin --profile desktop add "/absolute/path/dsh-mobile-dev-preview-0.1.0.tgz"
 ```
 
 使用本地 Web 界面开发时，把 profile 改为 `web`。安装后重新加载 Harness。

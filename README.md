@@ -16,10 +16,10 @@ npm test
 npm pack
 ```
 
-In the Harness **Plugins** page, install the `dsh-mobile-dev-preview-0.7.5.tgz` file produced by `npm pack`. You can also use the CLI bundled with the desktop app.
+In the Harness **Plugins** page, install the `dsh-mobile-dev-preview-0.1.0.tgz` file produced by `npm pack`. You can also use the CLI bundled with the desktop app.
 
 ```sh
-dsh plugin --profile desktop add "/absolute/path/dsh-mobile-dev-preview-0.7.5.tgz"
+dsh plugin --profile desktop add "/absolute/path/dsh-mobile-dev-preview-0.1.0.tgz"
 ```
 
 Use the `web` profile for local development in the browser. Reload Harness after installation.

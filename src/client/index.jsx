@@ -28,6 +28,14 @@ const remove = (info) => info && json('/sessions/' + info.id, { method: 'DELETE'
 const canvasBlob = canvas => new Promise((resolve, reject) =>
   canvas.toBlob(value => value ? resolve(value) : reject(new Error('无法导出画面。')), 'image/png'))
 
+function deviceLabel(device, devices) {
+  const platform = device.platform === 'android' ? 'Android' : 'iOS'
+  const duplicate = devices.some(other => other.id !== device.id &&
+    other.platform === device.platform && other.name === device.name)
+  return [platform, device.name, device.version, duplicate ? device.serial.slice(-6) : null,
+    device.state === 'device' ? null : device.state].filter(Boolean).join(' · ')
+}
+
 function Button({ primary, children, type = 'button', ...props }) {
   return <button type={type} className={'mdp-button' + (primary ? ' mdp-primary' : '')} {...props}>{children}</button>
 }
@@ -92,8 +100,7 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
       const result = await json('/devices', { signal })
       if (signal?.aborted) return
       setInventory(result)
-      setChoice(previous => result.devices.some(device => device.id === previous)
-        ? previous : (result.devices.find(device => device.state === 'device') || result.devices[0])?.id || '')
+      setChoice(previous => previous || result.devices.find(device => device.state === 'device')?.id || '')
     } catch (failure) {
       if (!signal?.aborted) setError(failure.message)
     }
@@ -181,20 +188,21 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
     }
   }
 
-  async function connect(snapshot = false) {
-    const device = inventory.devices.find(item => item.id === choice)
-    if (!device || busy) return
+  async function connect(device, snapshot = false) {
+    if (device?.state !== 'device' || busy) return
     setBusy(true)
     notice('正在连接 ' + device.name)
-    await stop()
-    if (tab.signal.aborted) return
-    if (!draftActive.current) setMode('preview')
-    const abort = new AbortController()
-    const current = { abort, info: null, queue: null }
-    operation.current = current
-    format.current = {}
-    geometry.current = { rotation: 0 }
+    let current
     try {
+      await stop()
+      if (tab.signal.aborted) return
+      setText('')
+      if (!draftActive.current) setMode('preview')
+      const abort = new AbortController()
+      current = { abort, info: null, queue: null }
+      operation.current = current
+      format.current = {}
+      geometry.current = { rotation: 0 }
       const info = await post('/sessions', { deviceId: device.id, snapshot }, { signal: abort.signal })
       if (operation.current !== current) { await remove(info); return }
       current.info = info
@@ -213,7 +221,10 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
           setStatus('预览已停止')
           void stop()
         }
-        void monitorVideo(info, request, abort.signal, paint, data => {
+        void monitorVideo(info, request, abort.signal, frame => {
+          if (operation.current === current) paint(frame)
+        }, data => {
+          if (operation.current !== current) return
           if (['width', 'height', 'rotation'].some(key => data[key] !== undefined && format.current[key] !== data[key])) {
             releaseInput()
             geometry.current.valid = false
@@ -393,18 +404,26 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
   const selected = inventory.devices.find(device => device.id === choice)
   const canControl = ready && !!connected && connected.mode !== 'snapshot'
   return <section className="mdp-panel" aria-label="设备预览">
-    <style>{style}</style>
     <div className="mdp-row">
-      <select className="mdp-select" aria-label="选择设备" value={choice} disabled={busy} onChange={event => setChoice(event.target.value)}>
-        <option value="">选择设备</option>
-        {inventory.devices.map(device => <option key={device.id} value={device.id}>
-          {device.name}{device.version ? ' · ' + device.version : ''}{device.state !== 'device' ? ' · ' + device.state : ''}
+      <select className="mdp-select" aria-label="选择手机" value={choice}
+        disabled={busy || mode === 'mark' || (!choice && !inventory.devices.length)}
+        title={mode === 'mark' ? '返回预览后可切换手机' : undefined}
+        onChange={event => {
+          const next = inventory.devices.find(device => device.id === event.target.value)
+          if (!next) return
+          setChoice(next.id)
+          if (connected && connected.device.id !== next.id) void connect(next)
+        }}>
+        <option value="" disabled>选择手机</option>
+        {choice && !selected && <option value={choice} disabled>手机已断开</option>}
+        {inventory.devices.map(device => <option key={device.id} value={device.id} disabled={device.state !== 'device'}>
+          {deviceLabel(device, inventory.devices)}
         </option>)}
       </select>
-      <Button onClick={() => refresh()}>刷新</Button>
-      {connected ? <Button onClick={async () => { await stop(); notice('已断开设备') }}>断开</Button>
-        : <Button primary disabled={!choice || busy} onClick={() => connect()}>连接</Button>}
-      {connected && selected && connected.device.id !== choice && <Button onClick={() => connect()} disabled={busy}>切换</Button>}
+      <Button disabled={busy} onClick={() => refresh()}>刷新</Button>
+      {connected ? <Button disabled={busy} onClick={async () => { await stop(); notice('已断开设备') }}>断开</Button>
+        : <Button primary disabled={selected?.state !== 'device' || busy || mode === 'mark'}
+            onClick={() => connect(selected)}>连接</Button>}
     </div>
     <div className="mdp-row" aria-label="预览操作">
       {mode === 'mark' ? <Button onClick={showLive}>返回预览</Button> : <>
@@ -417,8 +436,8 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
         {['snapshot', 'wda'].includes(connected?.mode) && <Button onClick={() => grab()}>更新截图</Button>}
         {mode === 'control' && <Button onClick={() => operation.current?.queue?.push({ kind: 'key', key: 'Home' })}>主屏幕</Button>}
       </>}
-      {!connected && selected?.platform === 'ios' && inventory.tools.goIos &&
-        <Button onClick={() => connect(true)} disabled={busy}>仅截图</Button>}
+      {!connected && mode !== 'mark' && selected?.platform === 'ios' && inventory.tools.goIos &&
+        <Button onClick={() => connect(selected, true)} disabled={busy}>仅截图</Button>}
     </div>
     <div className="mdp-stage">
       {!ready && <span className="mdp-placeholder">{busy || connected ? '等待设备画面…' : '连接设备后显示画面'}</span>}
@@ -462,17 +481,51 @@ function Panel({ sessionId, useTabInfo, ctx, editors }) {
 
 export function apply(ctx) {
   const editors = new Map()
+  const visited = new Set()
+  const sidebar = ctx.sidebarRight
+
+  function openPreview(event) {
+    const target = sidebar.commandTarget(event.currentTarget)
+    if (target) sidebar.openTabFromTarget(KIND, target)
+  }
+
+  function useOpenPreviewOnce(sessionId) {
+    useEffect(() => {
+      if (!sessionId || visited.has(sessionId)) return
+      const frame = requestAnimationFrame(() => {
+        if (sidebar.mounted.getSnapshot() !== sessionId || visited.has(sessionId)) return
+        const target = sidebar.commandTarget(null)
+        if (!target) return
+        visited.add(sessionId)
+        const active = sidebar.active()
+        if (!active || (active.kind === 'guide' && active.id === target.tabId)) {
+          sidebar.openTab(KIND, active ? { replaceTab: active.id } : {})
+        }
+      })
+      return () => cancelAnimationFrame(frame)
+    }, [sessionId])
+  }
+
+  function PreviewShortcut({ sessionId }) {
+    useOpenPreviewOnce(sessionId)
+    return <button type="button" className="mdp-shortcut" onClick={openPreview}>设备预览</button>
+  }
+
   function DeviceButton({ sessionId, inputActions }) {
+    useOpenPreviewOnce(sessionId)
     useEffect(() => {
       if (!sessionId || !inputActions) return
       editors.set(sessionId, inputActions)
       return () => { if (editors.get(sessionId) === inputActions) editors.delete(sessionId) }
     }, [sessionId, inputActions])
-    return <button type="button" className="mdp-composer" title="打开设备预览" onClick={event => {
-      const target = ctx.sidebarRight.commandTarget(event.currentTarget)
-      if (target) ctx.sidebarRight.openTabFromTarget(KIND, target)
-    }}>设备预览</button>
+    return <button type="button" className="mdp-shortcut" title="打开设备预览" onClick={openPreview}>设备预览</button>
   }
+  ctx.effect(() => {
+    const stylesheet = document.createElement('style')
+    stylesheet.textContent = style
+    document.head.append(stylesheet)
+    return () => stylesheet.remove()
+  })
   ctx.effect(() => ctx.sidebarRightTabs.register({
     id: PACKAGE, kind: KIND, keepMounted: true, title: () => '设备预览',
     guide: [{ id: 'open', order: 45, title: () => '设备预览', description: () => '连接、操作和标注手机画面' }],
@@ -482,5 +535,8 @@ export function apply(ctx) {
   )))
   ctx.effect(() => ctx.slots.inject('conversation.input.left', () => ctx.slots.register(
     { name: 'conversation.input.left', id: PACKAGE }, DeviceButton,
+  )))
+  ctx.effect(() => ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register(
+    { name: 'conversation.session.header.utilities', id: PACKAGE }, PreviewShortcut,
   )))
 }

@@ -11,12 +11,16 @@ export function managedPaths(config = {}) {
   const root = resolve(config.toolsDir || process.env.DSH_MOBILE_TOOLS_DIR ||
     join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'mobile-dev-preview', 'tools'))
   const adbDirectory = join(root, 'platform-tools-' + PLATFORM_TOOLS_VERSION)
+  const suffix = process.platform === 'win32' ? '.exe' : ''
   return {
     root,
     adbDirectory,
-    adb: join(adbDirectory, process.platform === 'win32' ? 'adb.exe' : 'adb'),
+    adb: join(adbDirectory, 'adb' + suffix),
     scrcpy: join(root, 'scrcpy-server-v' + SCRCPY_VERSION),
     iosMarker: join(root, 'pymobiledevice3-' + PMD3_VERSION + '.txt'),
+    uv: join(root, 'uv' + suffix),
+    goIos: join(root, 'ios' + suffix),
+    ffmpeg: join(root, 'ffmpeg' + suffix),
   }
 }
 

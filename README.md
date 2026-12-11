@@ -47,9 +47,9 @@ Open **Device Preview** from the conversation header or composer toolbar, then c
 | --- | --- |
 | **Android (macOS / Windows)** | Start an Android emulator or connect an unlocked phone over USB. On a physical phone, enable **USB debugging** and accept the authorization prompt. Use **Environment Setup → Android** to install missing Platform-Tools and the scrcpy server. |
 | **iOS Simulator (macOS)** | Install an iOS Simulator runtime in Xcode, boot a simulator, and refresh the device list in Harness. |
-| **iPhone, iOS 27+ (macOS / Windows)** | Connect over USB, unlock the phone, tap **Trust This Computer**, and enable **Developer Mode**. Install the required tools in **Environment Setup → iPhone**, then run the developer image mount command shown in the panel. |
+| **iPhone, iOS 27+ (macOS / Windows)** | Connect over USB, unlock the phone, tap **Trust This Computer**, and enable **Developer Mode**. In **Environment Setup → iPhone**, click **Install iPhone tools**, then **Prepare iPhone**. |
 
-Pick your device from the list and click **Connect**. If your device does not appear or you need Windows USB drivers, see [Device setup and troubleshooting](docs/advanced.md#device-setup).
+Pick your device from the list and click **Connect**. On Windows, use **Open driver updates** or **Get Apple Devices** in Environment Setup. If the device still does not appear, see [Device setup and troubleshooting](docs/advanced.md#device-setup).
 
 ### 3. Add your first annotation
 

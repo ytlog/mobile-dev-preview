@@ -154,7 +154,7 @@ export async function startAndroid(device, config, signal) {
   const adb = adbPath(config)
   if (!adb) throw new Error('找不到 Android SDK 的 adb。')
   const server = scrcpyServer(config)
-  if (!server) throw new Error('找不到 scrcpy 5.0.1 服务端。请打开「环境配置」安装或查看手动配置。')
+  if (!server) throw new Error('找不到 scrcpy 5.0.1 服务端。请打开「环境配置」安装。')
   const scid = (randomBytes(4).readUInt32BE() & 0x7fff_ffff).toString(16).padStart(8, '0')
   const remote = '/data/local/tmp/dsh-mobile-' + scid + '.jar'
   const args = ['-s', device.serial]

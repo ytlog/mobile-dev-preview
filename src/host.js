@@ -4,7 +4,7 @@ import { pipeline } from 'node:stream/promises'
 import { androidDevices, startAndroid } from './android.js'
 import { deviceFiles, FILE_LIMIT, filePath } from './device-files.js'
 import { iphoneDevices, iphoneScreenshot, startIphone } from './ios.js'
-import { adbPath, executable, iosTool } from './process.js'
+import { adbPath, goIosPath, iosTool } from './process.js'
 import { createSetup } from './setup.js'
 import { simulatorDevices, startSimulator } from './simulator.js'
 import { transcodeIphone } from './transcode.js'
@@ -86,7 +86,7 @@ export function createMobileHost(config = {}) {
       devices,
       errors: results.flatMap((result, index) => result.status === 'rejected'
         ? [(index === 0 ? 'Android' : 'iPhone') + ' · ' + (result.reason.message || result.reason).toString().slice(0, 250)] : []),
-      tools: { adb: !!adbPath(config), iphone: !!iosTool(config), goIos: !!(executable(config.goIosPath) || executable('ios')) },
+      tools: { adb: !!adbPath(config), iphone: !!iosTool(config), goIos: !!goIosPath(config) },
     }
   }
 
@@ -208,7 +208,7 @@ export function createMobileHost(config = {}) {
         if (method === 'GET') return json(response, 200, await setup.report())
         if (method === 'POST') {
           const options = await body(request)
-          return json(response, 200, await setup.install(options?.platform))
+          return json(response, 200, await setup.run(options?.action ?? options?.platform, options?.deviceId))
         }
       }
       if (resource === 'sessions' && parts.length === 1 && method === 'POST') {

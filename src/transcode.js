@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { childProcess, executable } from './process.js'
+import { childProcess, ffmpegPath } from './process.js'
 import { ByteReader, coreDevicePackets, hevcConfigurationAnnexB, hevcSampleAnnexB } from './packets.js'
 
 async function* annexB(stream, initialDescription) {
@@ -23,7 +23,7 @@ async function* annexB(stream, initialDescription) {
 }
 
 export async function transcodeIphone(connection, config, response, signal) {
-  const ffmpeg = executable(config.ffmpegPath) || executable('ffmpeg')
+  const ffmpeg = ffmpegPath(config)
   if (!ffmpeg) throw new Error('当前环境无法解码 HEVC。安装 FFmpeg 后可转成 H.264。')
   const codec = await connection.request('/codec', { signal })
   if (!codec.ok) {

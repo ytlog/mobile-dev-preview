@@ -4,22 +4,22 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { iphoneButtons } from './device-commands.js'
-import { childProcess, command, executable, iosTool, sleep } from './process.js'
+import { childProcess, command, ffmpegPath, goIosPath, iosTool, sleep } from './process.js'
 
-export async function iphoneDevices(config) {
+export async function iphoneDevices(config, signal) {
   const tool = iosTool(config)
   if (tool) {
-    const { stdout } = await command(tool.file, tool.prefix.concat(['usbmux', 'list', '--usb']))
+    const { stdout } = await command(tool.file, tool.prefix.concat(['usbmux', 'list', '--usb']), { signal })
     return JSON.parse(stdout).flatMap(info => {
       const serial = info.Identifier || info.UniqueDeviceID || info.UDID
       if (typeof serial !== 'string') return []
       return [{ id: 'ios:' + serial, serial, name: info.DeviceName || info.ProductType || 'iPhone',
-        version: info.ProductVersion, platform: 'ios', state: 'device' }]
+        version: info.ProductVersion, platform: 'ios', state: 'device', usb: true }]
     })
   }
-  const ios = executable(config.goIosPath) || executable('ios')
+  const ios = goIosPath(config)
   if (!ios) return []
-  const { stdout } = await command(ios, ['list'])
+  const { stdout } = await command(ios, ['list'], { signal })
   const devices = JSON.parse(stdout).deviceList || []
   return devices.filter(serial => typeof serial === 'string').map(serial => ({
     id: 'ios:' + serial, serial, name: 'iPhone', platform: 'ios', state: 'device',
@@ -38,8 +38,8 @@ async function freePort() {
 }
 
 export async function iphoneScreenshot(device, config, signal) {
-  const ios = executable(config.goIosPath) || executable('ios')
-  if (!ios) throw new Error('截图备用需要 go-ios。请设置 DSH_MOBILE_GO_IOS。')
+  const ios = goIosPath(config)
+  if (!ios) throw new Error('截图需要 go-ios。请在「环境配置」中安装。')
   const directory = await mkdtemp(join(tmpdir(), 'dsh-mobile-'))
   try {
     const path = join(directory, 'frame.png')
@@ -93,7 +93,7 @@ export async function startIphone(device, config, signal) {
       mode: 'coredevice',
       buttons: Object.keys(iphoneButtons),
       ended: processHandle.stopped,
-      hasH264Fallback: !!(executable(config.ffmpegPath) || executable('ffmpeg')),
+      hasH264Fallback: !!ffmpegPath(config),
       request,
       async input(input) {
         let path, body

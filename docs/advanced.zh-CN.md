@@ -51,13 +51,13 @@ Android 支持粘贴文字，CoreDevice 支持实体键盘输入。iOS 模拟器
 
 在支持的桌面系统上，先用「环境配置 → Android」安装缺失的工具。手动配置时，安装 Android SDK Platform-Tools。若插件未检测到 adb，将 `DSH_MOBILE_ADB` 设为 adb 的绝对路径。下载 `scrcpy-server-v5.0.1`，将 `DSH_MOBILE_SCRCPY_SERVER` 设为该文件的绝对路径。插件也会检查 scrcpy 的常见安装位置，包括 Windows 上 `scrcpy.exe` 所在目录。[Platform-Tools](https://developer.android.com/tools/releases/platform-tools) · [scrcpy 5.0.1](https://github.com/Genymobile/scrcpy/releases/tag/v5.0.1)
 
-设备未出现时运行 `adb devices -l`。若显示 `unauthorized`，解锁手机并确认 USB 调试授权。如果列表为空，换一根支持数据传输的 USB 线重连。Windows 上可检查手机厂商的 USB 驱动。设备状态变为 `device` 后，回到 Harness 刷新设备列表。[Android USB 调试指南](https://developer.android.com/studio/run/device) · [Windows USB 驱动](https://developer.android.com/studio/run/oem-usb)
+设备未出现时运行 `adb devices -l`。若显示 `unauthorized`，解锁手机并确认 USB 调试授权。如果列表为空，换一根支持数据传输的 USB 线重连。Windows 用户可在环境配置中点击 **打开驱动更新** 或 **手机厂商驱动**。设备状态变为 `device` 后，回到 Harness 刷新设备列表。[Android USB 调试指南](https://developer.android.com/studio/run/device) · [Windows USB 驱动](https://developer.android.com/studio/run/oem-usb)
 
 ### iPhone 和 iOS 模拟器
 
-- **CoreDevice 实时预览**。插件通过 pymobiledevice3 `11.75.0+` 在 iOS 27+ 上获取 HEVC 画面并发送操作。信任电脑、打开开发者模式，并执行「环境配置 → iPhone」显示的开发者镜像挂载命令。若工具安装提示缺少 Python，安装 Python 3.12 后重试。Windows 上检查 Apple Devices 或 iTunes 的 Apple 设备驱动。[pymobiledevice3 屏幕控制](https://doronz88.github.io/pymobiledevice3/latest/guides/screen-mirroring/)
-- **H.264 兼容模式**。桌面端无法解码 HEVC 时，安装带 `libx264` 的 FFmpeg，将可执行文件的绝对路径设为 `DSH_MOBILE_FFMPEG`，然后重连。[FFmpeg 下载](https://ffmpeg.org/download.html)
-- **单张截图**。旧版 iPhone 或实时画面不可用时，可安装 go-ios 并按需设置 `DSH_MOBILE_GO_IOS`。预览面板出现「仅截图」后，点击进入，之后可用「更新截图」获取新帧。[go-ios 下载](https://github.com/danielpaulus/go-ios/releases)
+- **CoreDevice 实时预览**。插件通过 pymobiledevice3 `11.75.0+` 在 iOS 27+ 上获取 HEVC 画面并发送操作。信任电脑并打开开发者模式后，在「环境配置 → iPhone」点击 **安装 iPhone 工具**，再点击 **准备 iPhone** 挂载开发者镜像。安装工具时会按需配置独立的 Python。Windows 用户可点击 **打开 Apple Devices 安装页**。[pymobiledevice3 屏幕控制](https://doronz88.github.io/pymobiledevice3/latest/guides/screen-mirroring/)
+- **H.264 兼容模式**。桌面端无法解码 HEVC 时，在环境配置中点击 **安装 FFmpeg**，然后重连。若使用自行安装的版本，将 `DSH_MOBILE_FFMPEG` 指向支持 `libx264` 的可执行文件。[FFmpeg 下载](https://ffmpeg.org/download.html)
+- **单张截图**。旧版 iPhone 或实时画面不可用时，在环境配置中点击 **安装 go-ios**，再选择预览面板里的 **仅截图**。若使用自行安装的版本，可设置 `DSH_MOBILE_GO_IOS`。[go-ios 下载](https://github.com/danielpaulus/go-ios/releases)
 - **WebDriverAgent**。通过 `DSH_MOBILE_WDA_TARGETS` 配置设备 UDID、本机 HTTP 地址和已有会话 ID，可接入定时截图、点按和单指滑动。会话由原启动工具管理。
 - **iOS 模拟器**。已启动的模拟器未出现在 Harness 时，在 Mac 上运行 `xcrun simctl list devices booted` 检查 Xcode 和 iOS 运行时，再刷新设备列表。
 

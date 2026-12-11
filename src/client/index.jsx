@@ -213,8 +213,9 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   const [environment, setEnvironment] = useState(null)
   const [setupOpen, setSetupOpen] = useState(false)
   const [setupChecking, setSetupChecking] = useState(false)
-  const [setupInstalling, setSetupInstalling] = useState('')
+  const [setupRunning, setSetupRunning] = useState('')
   const [setupError, setSetupError] = useState('')
+  const [setupNotice, setSetupNotice] = useState('')
   const [fileSession, setFileSession] = useState(null)
   const [recording, setRecording] = useState(null)
   const [cameraOpening, setCameraOpening] = useState(null)
@@ -272,18 +273,20 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     }
   }
 
-  async function installEnvironment(platform) {
-    if (setupInstalling) return
-    setSetupInstalling(platform)
+  async function runEnvironmentAction(action, deviceId) {
+    if (setupRunning) return
+    setSetupRunning(action)
     setSetupError('')
+    setSetupNotice('')
     try {
-      setEnvironment(await post('/setup', { platform }, undefined, tRef.current))
+      setEnvironment(await post('/setup', { action, deviceId }, undefined, tRef.current))
+      if (action === 'mount') setSetupNotice('setup.iphonePrepared')
       await refresh()
     } catch (failure) {
       setSetupError(failure.message)
       await checkEnvironment()
     } finally {
-      setSetupInstalling('')
+      setSetupRunning('')
     }
   }
 
@@ -295,11 +298,11 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   }, [tab.visible])
 
   useEffect(() => {
-    if (!tab.visible || !setupOpen || !environment?.installing || setupInstalling) return
+    if (!tab.visible || !setupOpen || !environment?.installing || setupRunning) return
     const abort = new AbortController()
     const timer = setTimeout(() => { void checkEnvironment(abort.signal) }, 1800)
     return () => { abort.abort(); clearTimeout(timer) }
-  }, [tab.visible, setupOpen, environment, setupInstalling])
+  }, [tab.visible, setupOpen, environment, setupRunning])
 
   useEffect(() => {
     if (!tab.visible) return
@@ -528,6 +531,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
           if (operation.current !== current || abort.signal.aborted) return
           setError(failure.message)
           setStatus(tRef.current('status.previewStopped'))
+          if (failure.message === tRef.current('error.hevcNeedsFfmpeg')) setSetupOpen(true)
           void stop()
         }
         void monitorVideo(info, request, abort.signal, frame => {
@@ -929,9 +933,12 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       <span>{[error, ...inventory.errors].filter(Boolean).map(message => localizeMessage(message, t)).join('\n')}</span>
     </div>}
     {setupOpen && <SetupPanel report={environment} checking={setupChecking} error={setupError}
-      installing={setupInstalling} initialTab={selected?.platform === 'ios' ? 'ios' : 'android'} t={t}
-      onCheck={() => { setSetupError(''); void checkEnvironment(); void refresh() }}
-      onInstall={installEnvironment} onClose={() => setSetupOpen(false)} />}
+      running={setupRunning} notice={setupNotice && t(setupNotice)} t={t}
+      androidReady={inventory.devices.some(device => device.platform === 'android' && device.state === 'device')}
+      phones={inventory.devices.filter(device => device.platform === 'ios' && device.usb)} selectedId={selected?.id}
+      initialTab={selected?.platform === 'ios' ? 'ios' : 'android'}
+      onCheck={() => { setSetupError(''); setSetupNotice(''); void checkEnvironment(); void refresh() }}
+      onAction={runEnvironmentAction} onClose={() => setSetupOpen(false)} />}
     {filesOpen && tab.visible && <DeviceFiles key={'files:' + connected.id} session={connected} load={(path, data, options) => post(path, data, options, tRef.current)} request={request} t={t}
       onClose={() => setFileSession(null)} />}
     {!marking && status && !pending && !error && <p className="mdp-notice mdp-status" role="status">{status}</p>}

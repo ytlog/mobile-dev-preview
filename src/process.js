@@ -46,6 +46,14 @@ export function iosTool(config) {
   if (python) return { file: python, prefix: ['-m', 'pymobiledevice3'] }
 }
 
+export function goIosPath(config) {
+  return executable(config.goIosPath) || executable('ios') || executable(managedPaths(config).goIos)
+}
+
+export function ffmpegPath(config) {
+  return executable(config.ffmpegPath) || executable(managedPaths(config).ffmpeg) || executable('ffmpeg')
+}
+
 export function command(file, args, options = {}) {
   return exec(file, args, { timeout: 8000, maxBuffer: 1024 * 1024, windowsHide: true, ...options })
 }

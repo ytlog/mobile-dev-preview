@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import test from 'node:test'
 import { androidInputPacket } from '../src/android.js'
@@ -243,25 +246,63 @@ test('device HTTP routes reject missing auth, remote clients and non-owner peers
   }
 })
 
-test('setup only dispatches predefined platform installs', async () => {
+async function setupRequest(host, options) {
+  const request = Object.assign(Readable.from([Buffer.from(JSON.stringify(options))]), {
+    socket: { remoteAddress: '127.0.0.1' },
+    headers: { 'x-dsh-mobile-preview': '1', 'content-type': 'application/json' },
+    url: '/api/mobile-dev-preview/setup', method: 'POST',
+  })
+  let code, message
+  await host.handler(request, {
+    writeHead: status => { code = status },
+    end: result => { message = JSON.parse(result) },
+  }, { id: 'owner', principal: { kind: 'owner' } })
+  return { code, message }
+}
+
+test('setup only dispatches predefined actions', async () => {
   const host = createMobileHost()
   try {
-    const request = Object.assign(Readable.from([Buffer.from('{"platform":"other","url":"https://example.invalid/tool"}')]), {
-      socket: { remoteAddress: '127.0.0.1' },
-      headers: { 'x-dsh-mobile-preview': '1', 'content-type': 'application/json' },
-      url: '/api/mobile-dev-preview/setup', method: 'POST',
-    })
-    let code, message
-    await host.handler(request, {
-      writeHead: status => { code = status },
-      end: result => { message = JSON.parse(result) },
-    }, { id: 'owner', principal: { kind: 'owner' } })
-    assert.equal(code, 422)
-    assert.equal(message.error, '请选择 Android 或 iPhone。')
+    for (const options of [{ platform: 'other' }, { action: 'toString' }]) {
+      const { code, message } = await setupRequest(host, { ...options, url: 'https://example.invalid/tool' })
+      assert.equal(code, 422)
+      assert.equal(message.error, '不支持此环境操作。')
+    }
   } finally {
     await host.close()
   }
 })
+
+test('iPhone setup mounts the developer image only on the selected USB device',
+  { skip: process.platform === 'win32' }, async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mobile-setup-test-'))
+    const binary = join(directory, 'pymobiledevice3')
+    const log = join(directory, 'mount.json')
+    const host = createMobileHost({ pymobiledevice3Path: binary, toolsDir: directory })
+    try {
+      await writeFile(binary, `#!${process.execPath}\n` + `
+const { writeFileSync } = require('node:fs')
+const args = process.argv.slice(2)
+if (args.join(' ') === 'version') console.log('11.75.0')
+else if (args.join(' ') === 'usbmux list --usb') {
+  console.log(JSON.stringify([{ Identifier: 'device-a' }, { Identifier: 'device-b' }]))
+} else if (args[0] === 'mounter' && args[1] === 'auto-mount') {
+  writeFileSync(${JSON.stringify(log)}, JSON.stringify(args))
+} else process.exit(1)
+`, { mode: 0o700 })
+      const missing = await setupRequest(host, { action: 'mount', deviceId: 'ios:disconnected' })
+      assert.equal(missing.code, 422)
+      await assert.rejects(readFile(log), { code: 'ENOENT' })
+
+      const mounted = await setupRequest(host, { action: 'mount', deviceId: 'ios:device-b' })
+      assert.equal(mounted.code, 200)
+      assert.equal(mounted.message.ios.canMount, true)
+      assert.deepEqual(JSON.parse(await readFile(log, 'utf8')), ['mounter', 'auto-mount', '--udid=device-b'])
+    } finally {
+      await host.close()
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
 
 test('configured WDA uses an existing local session and never starts or destroys it', async () => {
   const calls = []

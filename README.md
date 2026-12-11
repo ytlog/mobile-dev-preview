@@ -33,23 +33,19 @@ No more taking screenshots on your phone, transferring files to your computer, o
 
 ### 1. Install the plugin
 
-Get the `.tgz` plugin package using either method below:
+Download the alpha `.tgz` from npm:
 
-- **Option A — Download a prebuilt package (recommended):** Open a successful run of the [Build plugin package workflow](https://github.com/ytlog/mobile-dev-preview/actions/workflows/package.yml), download and unzip the `mobile-dev-preview` artifact, and locate `dsh-mobile-dev-preview-0.1.0.tgz`.
-- **Option B — Build from source:** Requires Node.js `24.9+`. The built `.tgz` package will be written to `dist/release/`.
+```sh
+npm pack dsh-mobile-dev-preview@alpha
+```
 
-  ```sh
-  git clone https://github.com/ytlog/mobile-dev-preview.git
-  cd mobile-dev-preview
-  npm ci
-  npm run release:pack
-  ```
+If you have repository access, you can also download a GitHub Actions artifact or build from source. [Packaging guide](docs/releasing.md#生成候选安装包)
 
 Next, load the package in DeepSeek Harness:
 
 1. Open **Plugins → Add plugin** (插件 → 添加插件).
 2. If prompted, choose **Install a third-party plugin** (安装第三方插件).
-3. Enter the absolute path to `dsh-mobile-dev-preview-0.1.0.tgz` and restart Harness when prompted.
+3. Enter the absolute path to the downloaded `.tgz` file and restart Harness when prompted.
 
 Prefer the terminal? See [Install with the CLI](docs/advanced.md#install-with-the-cli).
 

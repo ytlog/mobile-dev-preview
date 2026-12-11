@@ -33,23 +33,19 @@
 
 ### 1. 安装插件
 
-先通过以下任一方式获取 `.tgz` 安装包：
+从 npm 下载 Alpha 测试版的 `.tgz` 安装包：
 
-- **方式一：直接下载预构建包（推荐）** —— 打开一次构建成功的 [Build plugin package 工作流](https://github.com/ytlog/mobile-dev-preview/actions/workflows/package.yml)，下载并解压 `mobile-dev-preview` 产物，取出其中的 `dsh-mobile-dev-preview-0.1.0.tgz`。
-- **方式二：从源码自行打包** —— 需要安装 Node.js `24.9+`，打包结果会输出到 `dist/release/` 目录。
+```sh
+npm pack dsh-mobile-dev-preview@alpha
+```
 
-  ```sh
-  git clone https://github.com/ytlog/mobile-dev-preview.git
-  cd mobile-dev-preview
-  npm ci
-  npm run release:pack
-  ```
+有仓库访问权限的用户也可以下载 GitHub Actions 构建产物，或从源码自行打包。 [打包说明](docs/releasing.md#生成候选安装包)
 
 然后在 DeepSeek Harness 中加载安装包：
 
 1. 打开 **插件 → 添加插件**。
 2. 若出现安装方式选择，点击 **安装第三方插件**。
-3. 输入 `dsh-mobile-dev-preview-0.1.0.tgz` 的绝对路径，按提示重启 Harness 即可生效。
+3. 输入下载的 `.tgz` 文件的绝对路径，按提示重启 Harness 即可生效。
 
 习惯用终端安装？请查看[命令行安装说明](docs/advanced.zh-CN.md#命令行安装)。
 

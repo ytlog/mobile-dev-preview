@@ -1,6 +1,6 @@
 {
   "name": "dsh-mobile-dev-preview",
-  "version": "0.1.0",
+  "version": "0.1.0-alpha.1",
   "description": "Preview Android and iOS screens in the DeepSeek Harness sidebar, control supported devices, and attach annotated screenshots to your draft.",
   "author": "ytlog",
   "homepage": "https://github.com/ytlog/mobile-dev-preview#readme",

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0
+## 0.1.0-alpha.1
 
 - Adds the DeepSeek Harness device preview sidebar with USB device selection and reconnection.
 - Supports Android live preview and control through scrcpy, with iPhone mirroring and screenshot modes on supported setups.

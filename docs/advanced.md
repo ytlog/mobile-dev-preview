@@ -7,7 +7,7 @@
 Open DeepSeek Harness Desktop once to initialize its profile, then quit the app. If the Harness CLI is available as `dsh`, install the package by its absolute path.
 
 ```sh
-dsh plugin --profile desktop add "/absolute/path/dsh-mobile-dev-preview-0.1.0.tgz"
+dsh plugin --profile desktop add "/absolute/path/dsh-mobile-dev-preview-0.1.0-alpha.1.tgz"
 ```
 
 Reopen Harness after installation. For local Harness in the browser, use the `web` profile and reload the web session after installing.

@@ -1,35 +1,41 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none">
   <style>
     :root {
-      --phone-top: #138482;
-      --phone-bottom: #315fbc;
-      --note-fill: #e0f5ed;
-      --note-stroke: #087964;
+      --phone-top: #75c0ff;
+      --phone-bottom: #4f65df;
+      --note-top: #6ab3fc;
+      --note-bottom: #525edb;
     }
 
     @media (prefers-color-scheme: dark) {
       :root {
-        --phone-top: #76e4cf;
-        --phone-bottom: #78aaff;
-        --note-fill: #203b36;
-        --note-stroke: #75e5bc;
+        --phone-top: #7bc8ff;
+        --phone-bottom: #5878ec;
+        --note-top: #77c0ff;
+        --note-bottom: #6873ee;
       }
     }
   </style>
   <defs>
-    <linearGradient id="phone" x1="5" y1="3" x2="16" y2="21" gradientUnits="userSpaceOnUse">
+    <linearGradient id="phone" x1="10" y1="6.5" x2="21.5" y2="29.5" gradientUnits="userSpaceOnUse">
       <stop style="stop-color: var(--phone-top)" />
       <stop offset="1" style="stop-color: var(--phone-bottom)" />
     </linearGradient>
+    <linearGradient id="note" x1="19" y1="14" x2="27" y2="24" gradientUnits="userSpaceOnUse">
+      <stop style="stop-color: var(--note-top)" />
+      <stop offset="1" style="stop-color: var(--note-bottom)" />
+    </linearGradient>
+    <path id="bubble" d="M21.5 13.75h5.25a3.5 3.5 0 0 1 3.5 3.5v2a3.5 3.5 0 0 1-3.5 3.5h-2.9l-3.1 2v-2.1A3.5 3.5 0 0 1 18 19.25v-2a3.5 3.5 0 0 1 3.5-3.5Z" />
+    <mask id="phone-cutout" x="0" y="0" width="36" height="36" maskUnits="userSpaceOnUse">
+      <rect width="36" height="36" fill="#fff" />
+      <use href="#bubble" fill="#000" stroke="#000" stroke-width="2.6" stroke-linejoin="round" />
+    </mask>
   </defs>
-  <g transform="translate(2.6 3.6) scale(1.2)" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
-    <g stroke="url(#phone)">
-      <path d="M17 6.6v-1A2.6 2.6 0 0 0 14.4 3H7.2a2.6 2.6 0 0 0-2.6 2.6v12.8A2.6 2.6 0 0 0 7.2 21h7.2a2.6 2.6 0 0 0 2.6-2.6v-.9" />
-      <path d="M9 17.9h3.3" />
-    </g>
-    <g style="stroke: var(--note-stroke)">
-      <path d="M15 8.7h4.4a2.2 2.2 0 0 1 2.2 2.2v2.2a2.2 2.2 0 0 1-2.2 2.2h-2.8l-2.6 1.6.4-1.8a2.2 2.2 0 0 1-1.6-2.1v-2.1A2.2 2.2 0 0 1 15 8.7Z" style="fill: var(--note-fill)" />
-      <path d="M16 12h2.4" />
-    </g>
+  <g mask="url(#phone-cutout)">
+    <rect x="7.5" y="6.5" width="16.5" height="23" rx="4" fill="url(#phone)" />
+    <rect x="10.25" y="9.25" width="11" height="14.25" rx="1.5" fill="#fff" fill-opacity=".2" />
+    <path d="M14.5 26.5h2.5" stroke="#fff" stroke-opacity=".95" stroke-width="1.5" stroke-linecap="round" />
   </g>
+  <use href="#bubble" fill="url(#note)" />
+  <path d="M21.75 18.25h4.75" stroke="#fff" stroke-width="1.65" stroke-linecap="round" />
 </svg>

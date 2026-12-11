@@ -89,3 +89,7 @@ https://github.com/user-attachments/assets/5f5cbfc2-01ea-4830-bf78-078bfcf95382
 
 - **[Advanced usage & troubleshooting](docs/advanced.md)** — [Annotation controls & shortcuts](docs/advanced.md#annotation-controls), [complete device key map](docs/advanced.md#device-shortcuts), [capture & file transfer details](docs/advanced.md#capture-and-files), manual environment variables, and iPhone fallback modes.
 - **[Packaging & release guide (Chinese)](docs/releasing.md)** — How to package, verify, and publish releases.
+
+## License
+
+The original plugin code is available under the [MIT License](LICENSE). See the [third-party notices](THIRD_PARTY_NOTICES.md) for upstream licenses and sources.

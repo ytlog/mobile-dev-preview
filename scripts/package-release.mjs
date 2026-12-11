@@ -17,6 +17,8 @@ if (lock.version !== manifest.version || lock.packages[''].version !== manifest.
 
 const required = [
   'package.json',
+  'LICENSE',
+  'THIRD_PARTY_NOTICES.md',
   'CHANGELOG.md',
   'docs/advanced.md',
   'docs/advanced.zh-CN.md',

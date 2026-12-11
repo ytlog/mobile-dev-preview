@@ -89,3 +89,7 @@ https://github.com/user-attachments/assets/5f5cbfc2-01ea-4830-bf78-078bfcf95382
 
 - **[高级用法与排查](docs/advanced.zh-CN.md)** —— 包含[标注进阶操作](docs/advanced.zh-CN.md#标注操作)、[完整设备快捷键列表](docs/advanced.zh-CN.md#设备快捷键)、[采集与文件传输说明](docs/advanced.zh-CN.md#采集与文件)、环境变量手动配置及 iPhone 备用连接方案。
 - **[打包与发版指南](docs/releasing.md)** —— 面向维护者的构建、校验与发布流程。
+
+## 许可证
+
+插件自有代码采用 [MIT 许可证](LICENSE)。依赖的许可证和来源见[第三方许可说明](THIRD_PARTY_NOTICES.md)。

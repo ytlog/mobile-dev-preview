@@ -3,6 +3,7 @@
   "version": "0.1.0-alpha.2",
   "description": "Preview Android and iOS screens in the DeepSeek Harness sidebar, control supported devices, and attach annotated screenshots to your draft.",
   "author": "ytlog",
+  "license": "MIT",
   "homepage": "https://github.com/ytlog/mobile-dev-preview#readme",
   "repository": { "type": "git", "url": "git+https://github.com/ytlog/mobile-dev-preview.git" },
   "bugs": { "url": "https://github.com/ytlog/mobile-dev-preview/issues" },
@@ -16,7 +17,7 @@
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json"
   },
-  "files": ["src", "dist/client.js", "cordis.patch.yml", "assets/icon.svg", "assets/screenshots/*-annotation-*.png", "locale/*.json", "README.md", "README.zh-CN.md", "CHANGELOG.md", "docs/advanced.md", "docs/advanced.zh-CN.md", "docs/releasing.md"],
+  "files": ["src", "dist/client.js", "cordis.patch.yml", "assets/icon.svg", "assets/screenshots/*-annotation-*.png", "locale/*.json", "README.md", "README.zh-CN.md", "CHANGELOG.md", "THIRD_PARTY_NOTICES.md", "docs/advanced.md", "docs/advanced.zh-CN.md", "docs/releasing.md"],
   "engines": { "node": ">=24.9", "dsh": ">=0.2.3-alpha.4 <0.3.0-0" },
   "dsh": {
     "bundle": { "patch": "./cordis.patch.yml" },

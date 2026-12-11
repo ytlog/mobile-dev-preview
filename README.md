@@ -29,7 +29,7 @@ No more taking screenshots on your phone, transferring files to your computer, o
 
 ## Quick start
 
-> **Requirements** — Once DeepSeek Harness `0.2.3` is released as a stable version, use it or a compatible later `0.2.x` stable release.
+> **Requirements** — Support begins with stable releases of DeepSeek Harness (DSH).
 
 ### 1. Install the plugin
 

@@ -18,6 +18,8 @@ if (lock.version !== manifest.version || lock.packages[''].version !== manifest.
 const required = [
   'package.json',
   'CHANGELOG.md',
+  'docs/advanced.md',
+  'docs/advanced.zh-CN.md',
   'docs/releasing.md',
   'assets/screenshots/android-annotation-dark.png',
   'assets/screenshots/android-annotation-light.png',

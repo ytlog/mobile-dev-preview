@@ -14,14 +14,14 @@ npm run release:pack
 用匹配版本的 Harness 在测试 profile 中安装候选包。下方的 `web` 适用于本地 Web 界面。
 
 ```sh
-dsh plugin --profile web add "/absolute/path/to/dist/release/dsh-mobile-dev-preview-0.1.0-alpha.1.tgz"
+dsh plugin --profile web add "/absolute/path/to/dist/release/dsh-mobile-dev-preview-0.1.0-alpha.2.tgz"
 ```
 
 桌面验收时，在测试环境的「插件」页面安装同一产物。确认插件卡片能显示图标和当前语言的介绍，再检查设备连接、预览操作以及标注和草稿的双向删除。原生设备的兼容性以真机验收为准。
 
 ## 发布到 GitHub Releases
 
-用对应的 Git 标签创建预发布，将验收通过的 `.tgz` 和配套的 `.sha256` 一起上传到 Assets。发布后验证两个附件可下载，并更新中英文 README 的下载链接。 [Alpha 发布页](https://github.com/ytlog/mobile-dev-preview/releases/tag/v0.1.0-alpha.1)
+用对应的 Git 标签创建预发布，将验收通过的 `.tgz` 和配套的 `.sha256` 一起上传到 Assets。发布后验证两个附件可下载，并更新中英文 README 的下载链接。 [Alpha 发布页](https://github.com/ytlog/mobile-dev-preview/releases/tag/v0.1.0-alpha.2)
 
 ## 发布到 npm
 
@@ -30,7 +30,7 @@ dsh plugin --profile web add "/absolute/path/to/dist/release/dsh-mobile-dev-prev
 ```sh
 npm login
 npm whoami
-npm publish ./dist/release/dsh-mobile-dev-preview-0.1.0-alpha.1.tgz --tag alpha --access public
+npm publish ./dist/release/dsh-mobile-dev-preview-0.1.0-alpha.2.tgz --tag alpha --access public
 npm view dsh-mobile-dev-preview dist-tags --json
 ```
 

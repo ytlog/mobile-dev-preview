@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.2
+
+- Adds English and Simplified Chinese to the plugin interface.
+- Bundles the interface SVG icons so the preview can load when the host lacks those icon exports.
+- Adds one-click installation for preview tools and a button to prepare a connected iPhone.
+- Links directly to driver updates and Apple Devices on Windows.
+
 ## 0.1.0-alpha.1
 
 - Adds the DeepSeek Harness device preview sidebar with USB device selection and reconnection.

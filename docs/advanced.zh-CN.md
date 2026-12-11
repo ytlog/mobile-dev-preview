@@ -7,7 +7,7 @@
 先打开一次 DeepSeek Harness 桌面端以初始化配置，再完全退出。如果终端中可运行 `dsh`，用安装包的绝对路径执行以下命令。
 
 ```sh
-dsh plugin --profile desktop add "/absolute/path/dsh-mobile-dev-preview-0.1.0-alpha.1.tgz"
+dsh plugin --profile desktop add "/absolute/path/dsh-mobile-dev-preview-0.1.0-alpha.2.tgz"
 ```
 
 安装完成后重新打开 Harness。使用本机 Web 界面时，把 profile 改为 `web`，安装后重新加载网页端。

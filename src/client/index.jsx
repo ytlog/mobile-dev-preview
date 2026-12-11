@@ -17,6 +17,7 @@ import { drawAnnotationOverlay, drawLayoutGrid, drawMarkers, pointOnFrame, unrot
 import { hidUsage, inputQueue } from './input.js'
 import { androidLayout, hitLayout, layoutTitle, matchesFrozenFrame, parentElement } from './layout.js'
 import { PreviewGlyph } from './preview-glyph.jsx'
+import { LOCALE_NS, defaultT, displayDeviceName, en, localizeMessage, zh } from './locales.js'
 import { SetupPanel } from './setup-panel.jsx'
 import { style } from './style.js'
 import { monitorVideo } from './video.js'
@@ -27,7 +28,7 @@ const API = '/api/mobile-dev-preview'
 const SNAPSHOT_MODES = new Set(['snapshot', 'wda', 'simulator'])
 const REFRESHING_SNAPSHOTS = new Set(['wda', 'simulator'])
 export const name = KIND
-export const inject = ['slots', 'sidebarRight', 'sidebarRightTabs', 'conversation']
+export const inject = ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'conversation']
 
 async function request(path, options = {}) {
   const headers = { 'x-dsh-mobile-preview': '1' }
@@ -35,34 +36,34 @@ async function request(path, options = {}) {
   return fetch(API + path, { ...options, headers })
 }
 
-async function json(path, options) {
+async function json(path, options, t = defaultT) {
   const response = await request(path, options)
   const result = await response.json().catch(() => ({}))
   if (!response.ok) {
-    throw Object.assign(new Error(result.error || '设备服务返回 ' + response.status), { status: response.status })
+    throw Object.assign(new Error(result.error || t('error.serviceStatus', { status: response.status })), { status: response.status })
   }
   return result
 }
 
-const post = (path, data, options) => json(path, { method: 'POST', body: JSON.stringify(data), ...options })
+const post = (path, data, options, t) => json(path, { method: 'POST', body: JSON.stringify(data), ...options }, t)
 const remove = async (info) => {
   if (info) await json('/sessions/' + info.id, {
     method: 'DELETE', keepalive: true, signal: AbortSignal.timeout(5000),
   }).catch(() => {})
 }
-function deviceDetail(device, devices) {
+function deviceDetail(device, devices, t = defaultT) {
   const platform = device.platform === 'android' ? 'Android' : 'iOS'
   const duplicate = devices.some(other => other.id !== device.id &&
     other.platform === device.platform && other.name === device.name)
   const system = [platform, device.version].filter(Boolean).join(' · ')
   const tail = duplicate ? device.serial.slice(-6) : ''
-  return { system, tail, label: tail ? system + ' · 尾号 ' + tail : system }
+  return { system, tail, label: tail ? t('device.tailLabel', { system, tail }) : system }
 }
 
-function deviceStatus(device, connectedId) {
-  if (device.id === connectedId) return { label: '已连接', state: 'done' }
-  if (device.state === 'unauthorized') return { label: '待授权', state: 'warning' }
-  if (device.state !== 'device') return { label: device.state === 'offline' ? '离线' : '未就绪', state: 'idle' }
+function deviceStatus(device, connectedId, t = defaultT) {
+  if (device.id === connectedId) return { label: t('device.status.connected'), state: 'done' }
+  if (device.state === 'unauthorized') return { label: t('device.status.unauthorized'), state: 'warning' }
+  if (device.state !== 'device') return { label: device.state === 'offline' ? t('device.status.offline') : t('device.status.notReady'), state: 'idle' }
 }
 
 function ToolButton({ label, icon, ...props }) {
@@ -71,24 +72,24 @@ function ToolButton({ label, icon, ...props }) {
   </Tooltip>
 }
 
-function DeviceButtons({ buttons, onPress }) {
+function DeviceButtons({ buttons, onPress, t = defaultT }) {
   const [open, setOpen] = useState(false)
   const navigation = buttons.filter(key => ['Back', 'Home', 'Menu', 'RecentApps'].includes(key))
   const hardware = buttons.filter(key => !navigation.includes(key))
   const modifiers = /^Mac/.test(navigator.platform) ? ['⌥', '⇧'] : ['Alt', 'Shift']
-  return <div className="mdp-device-buttons" role="group" aria-label="设备按键">
+  return <div className="mdp-device-buttons" role="group" aria-label={t('buttons.group')}>
     {navigation.map(key => {
-      const { label, hint } = deviceCommand(key)
+      const { hint } = deviceCommand(key)
       return <Button size="sm" key={key} title={'Alt/Option + Shift + ' + hint}
-        aria-keyshortcuts={'Alt+Shift+' + hint} onClick={() => onPress(key)}>{label}</Button>
+        aria-keyshortcuts={'Alt+Shift+' + hint} onClick={() => onPress(key)}>{t('key.' + key)}</Button>
     })}
     {!!hardware.length && <Menu open={open} onClose={() => setOpen(false)}
       onSelect={key => { setOpen(false); onPress(key) }} portal autoFocus
       anchor={<Button size="sm" aria-haspopup="menu" aria-expanded={open}
-        icon={<IconEllipsisOutlineRegular size={15} />} onClick={() => setOpen(!open)}>硬件按键</Button>}
+        icon={<IconEllipsisOutlineRegular size={15} />} onClick={() => setOpen(!open)}>{t('buttons.hardware')}</Button>}
       items={hardware.map(key => {
-        const { label, code, hint } = deviceCommand(key)
-        return { id: key, label, shortcut: { keys: [...modifiers, hint],
+        const { code, hint } = deviceCommand(key)
+        return { id: key, label: t('key.' + key), shortcut: { keys: [...modifiers, hint],
           aria: 'Alt+Shift+' + (code.startsWith('Arrow') ? code : hint) } }
       })} />}
   </div>
@@ -100,25 +101,26 @@ function DeviceState({ label, state }) {
   </span>
 }
 
-function DeviceDetail({ system, tail }) {
+function DeviceDetail({ system, tail, t = defaultT }) {
   return <span className="mdp-device-detail" data-has-tail={!!tail}>
     <span className="mdp-device-system">{system}</span>
-    {tail && <><span className="mdp-device-tail-label"> · 尾号 </span>{tail}</>}
+    {tail && <><span className="mdp-device-tail-label">{t('device.tail')}</span>{tail}</>}
   </span>
 }
 
-function DevicePicker({ devices, selected, choice, connectedId, disabled, marking, activity, activityState, onSelect }) {
+function DevicePicker({ devices, selected, choice, connectedId, disabled, marking, activity, activityState, onSelect, t = defaultT }) {
   const [open, setOpen] = useState(false)
-  const title = selected?.name || (choice ? '手机已断开' : '选择手机')
-  const identity = selected && deviceDetail(selected, devices)
+  const title = selected ? displayDeviceName(selected, t) : (choice ? t('device.disconnected') : t('device.select'))
+  const identity = selected && deviceDetail(selected, devices, t)
   const description = [title, identity?.label, activity].filter(Boolean).join(' · ')
   const items = devices.map(device => {
-    const state = deviceStatus(device, connectedId)
-    const detail = deviceDetail(device, devices)
+    const state = deviceStatus(device, connectedId, t)
+    const detail = deviceDetail(device, devices, t)
+    const name = displayDeviceName(device, t)
     return { id: device.id, disabled: device.state !== 'device', icon: <PreviewGlyph size={14} />,
-      label: <span className="mdp-device-line" title={[device.name, detail.label, state?.label].filter(Boolean).join(' · ')}>
-        <span className="mdp-device-name">{device.name}</span>
-        <DeviceDetail {...detail} />
+      label: <span className="mdp-device-line" title={[name, detail.label, state?.label].filter(Boolean).join(' · ')}>
+        <span className="mdp-device-name">{name}</span>
+        <DeviceDetail {...detail} t={t} />
         {state && <DeviceState {...state} />}
       </span>,
     }
@@ -128,54 +130,54 @@ function DevicePicker({ devices, selected, choice, connectedId, disabled, markin
     onSelect={id => { setOpen(false); onSelect(id) }} selectedId={choice}
     portal autoFocus minWidthFromAnchor maxVisibleRows={5} items={items}
     anchor={<Button variant="outline" className="mdp-device-trigger"
-      aria-label="选择手机" aria-description={selected ? description : undefined}
+      aria-label={t('device.select')} aria-description={selected ? description : undefined}
       aria-haspopup="menu" aria-expanded={open && !disabled} disabled={disabled}
-      title={marking ? '返回预览后可切换手机' : selected ? description : undefined}
+      title={marking ? t('device.switchWhileMarking') : selected ? description : undefined}
       onClick={() => setOpen(value => !value)}>
       <PreviewGlyph size={14} className="mdp-device-icon" />
       <span className="mdp-device-line">
         <span className="mdp-device-name">{title}</span>
-        {identity && <DeviceDetail {...identity} />}
+        {identity && <DeviceDetail {...identity} t={t} />}
         {activity && <DeviceState label={activity} state={activityState} />}
       </span>
       <IconChevronDownOutlineRegular size={12} className="mdp-device-chevron" />
     </Button>} />
 }
 
-const deviceHeading = device => device.name + (device.version ? ' · iOS ' + device.version : '')
+const deviceHeading = (device, t = defaultT) => displayDeviceName(device, t) + (device.version ? ' · iOS ' + device.version : '')
 const elementDetail = mark => mark.element && [mark.element.type, mark.element.identifier].filter(Boolean).join(' · ')
 
-function annotationText(device, annotations) {
-  const heading = '设备 UI 调试 · ' + deviceHeading(device)
+function annotationText(device, annotations, t = defaultT) {
+  const heading = t('draft.heading', { device: deviceHeading(device, t) })
   return heading + '\n' + (annotations.length
-    ? annotations.map(mark => mark.id + '. ' + (mark.note || '无备注') + (mark.element
-      ? '\n   元素 ' + elementDetail(mark) : '')).join('\n')
-    : '请查看这张设备截图。')
+    ? annotations.map(mark => mark.id + '. ' + (mark.note || t('draft.noNote')) + (mark.element
+      ? '\n' + t('draft.elementLine', { element: elementDetail(mark) }) : '')).join('\n')
+    : t('draft.emptyNotes'))
 }
 
-function addDraft(ctx, actions, sessionId, blob, device, mark) {
+function addDraft(ctx, actions, sessionId, blob, device, mark, t = defaultT) {
   const conversation = ctx.conversation
   if (typeof actions?.insertQuote !== 'function' || typeof conversation.createDrafts !== 'function' ||
       typeof conversation.releaseDraftAttachments !== 'function') {
-    throw new Error('当前输入框不可用。请返回聊天视图，或导出截图和复制注释。')
+    throw new Error(t('draft.composerUnavailable'))
   }
-  const label = '屏幕标注 #' + mark.id
-  const title = deviceHeading(device) + ' · ' + label
-  const body = mark.note || '请查看截图中标出的区域。'
+  const label = t('draft.label', { id: mark.id })
+  const title = deviceHeading(device, t) + ' · ' + label
+  const body = mark.note || t('draft.defaultBody')
   const filename = 'mobile-mark-' + mark.id + '-' + crypto.randomUUID().slice(0, 8) + '.png'
   const element = elementDetail(mark)
   const detail = [element, filename].filter(Boolean).join(' · ')
-  const text = [title, '截图：' + filename, element && '元素：' + element, body].filter(Boolean).join('\n')
+  const text = [title, t('draft.screenshotLine', { filename }), element && t('draft.elementPrefix', { element }), body].filter(Boolean).join('\n')
   const file = new File([blob], filename, { type: 'image/png' })
   const drafts = conversation.createDrafts(sessionId, [file], false)
   const ids = drafts.map(draft => draft.id)
   if (!actions.addAttachments(ids)) {
     conversation.releaseDraftAttachments(drafts)
-    throw new Error('对话草稿正在提交。标注已保留，可以稍后重试。')
+    throw new Error(t('draft.submitting'))
   }
   try {
     if (!actions.insertQuote(text, { label, title, detail, body })) {
-      throw new Error('草稿暂时无法插入引用。标注已保留，可以稍后重试。')
+      throw new Error(t('draft.insertFailed'))
     }
   } catch (error) {
     for (const id of ids) actions.removeAttachment(id)
@@ -188,7 +190,9 @@ function addDraft(ctx, actions, sessionId, blob, device, mark) {
   }
 }
 
-function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
+function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
+  const tRef = useRef(t)
+  tRef.current = t
   const { tab } = useTabInfo()
   const [inventory, setInventory] = useState({ devices: [], errors: [], tools: {} })
   const [choice, setChoice] = useState('')
@@ -245,7 +249,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
 
   async function refresh(signal) {
     try {
-      const result = await json('/devices', { signal })
+      const result = await json('/devices', { signal }, tRef.current)
       if (signal?.aborted) return
       setInventory(result)
       setChoice(previous => previous || result.devices.find(device => device.state === 'device')?.id || '')
@@ -257,7 +261,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
   async function checkEnvironment(signal, showWhenNeeded = false) {
     setSetupChecking(true)
     try {
-      const report = await json('/setup', { signal })
+      const report = await json('/setup', { signal }, tRef.current)
       if (signal?.aborted) return
       setEnvironment(report)
       if (showWhenNeeded && (report.android?.adb === 'missing' || report.android?.scrcpy === 'missing')) {
@@ -276,7 +280,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
     setSetupInstalling(platform)
     setSetupError('')
     try {
-      setEnvironment(await post('/setup', { platform }))
+      setEnvironment(await post('/setup', { platform }, undefined, tRef.current))
       await refresh()
     } catch (failure) {
       setSetupError(failure.message)
@@ -330,27 +334,27 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
     if (!source || !ready) return
     try {
       if (action === 'screenshot') {
-        downloadBlob(await canvasBlob(source), captureFilename('screenshot', 'png'))
-        setStatus('截图已保存')
+        downloadBlob(await canvasBlob(source, tRef.current), captureFilename('screenshot', 'png'))
+        setStatus(tRef.current('capture.screenshotSaved'))
       } else if (action === 'camera' && current.info.camera && cameraOpening !== current.info.id) {
         const id = current.info.id
         setCameraOpening(id)
         try {
           releaseInput()
-          await post('/sessions/' + id + '/camera', {}, { signal: current.abort.signal })
+          await post('/sessions/' + id + '/camera', {}, { signal: current.abort.signal }, tRef.current)
           if (operation.current === current) canvas.current?.focus({ preventScroll: true })
         } finally {
           setCameraOpening(previous => previous === id ? null : previous)
         }
       } else if (action === 'record' && !activeRecording.current && current.info.mode !== 'snapshot' && canRecordCanvas(source)) {
-        const active = recordCanvas(source)
+        const active = recordCanvas(source, tRef.current)
         activeRecording.current = active
         setRecording({ started: Date.now(), saving: false })
         try {
           const blob = await active.done
           const extension = blob.type.startsWith('video/mp4') ? 'mp4' : 'webm'
           downloadBlob(blob, captureFilename('recording', extension))
-          setStatus('录屏已保存')
+          setStatus(tRef.current('capture.recordingSaved'))
         } finally {
           activeRecording.current = null
           setRecording(null)
@@ -444,7 +448,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
         })
         await response.body?.cancel()
         if (response.status === 404 && operation.current === current) {
-          setError('预览连接已关闭，可以重新连接。')
+          setError(tRef.current('error.sessionClosed'))
           void stop()
         }
       } catch {
@@ -504,7 +508,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
     const current = { abort, device, snapshot, info: null, queue: null, opening: true }
     operation.current = current
     setBusy(true)
-    notice('正在连接 ' + device.name)
+    notice(tRef.current('status.connecting', { name: displayDeviceName(device, tRef.current) }))
     try {
       await released
       if (operation.current !== current) return
@@ -512,12 +516,12 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
       if (!draftActive.current) setMode('preview')
       format.current = {}
       geometry.current = { rotation: 0 }
-      const info = await post('/sessions', { deviceId: device.id, snapshot, replace }, { signal: abort.signal })
+      const info = await post('/sessions', { deviceId: device.id, snapshot, replace }, { signal: abort.signal }, tRef.current)
       if (operation.current !== current) { await remove(info); return }
       current.info = info
-      current.queue = inputQueue(input => post('/sessions/' + info.id + '/input', input), failure => {
+      current.queue = inputQueue(input => post('/sessions/' + info.id + '/input', input, undefined, tRef.current), failure => {
         if (operation.current === current) setError(failure.message)
-      })
+      }, tRef.current)
       setConnected({ device, ...info })
       notice('')
       if (SNAPSHOT_MODES.has(info.mode)) {
@@ -526,7 +530,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
         const fail = (failure) => {
           if (operation.current !== current || abort.signal.aborted) return
           setError(failure.message)
-          setStatus('预览已停止')
+          setStatus(tRef.current('status.previewStopped'))
           void stop()
         }
         void monitorVideo(info, request, abort.signal, frame => {
@@ -538,12 +542,12 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
             geometry.current.valid = false
           }
           format.current = { ...format.current, ...data }
-        }, fail).then(() => fail(new Error('视频连接已断开，可重新连接。')), fail)
+        }, fail, tRef.current).then(() => fail(new Error(tRef.current('error.videoDisconnected'))), fail)
       }
     } catch (failure) {
       if (operation.current === current) {
         setError(failure.message)
-        setStatus('连接失败')
+        setStatus(tRef.current('status.connectFailed'))
         if (device.platform === 'android' && /scrcpy|Android SDK/.test(failure.message)) setSetupOpen(true)
         if (device.platform === 'ios' && failure.status !== 409) setSetupOpen(true)
         await stop()
@@ -562,7 +566,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
     layoutCapture.current = abort
     setLayoutLoading(true)
     try {
-      const { xml, picture } = await json('/sessions/' + info.id + '/layout', { signal: abort.signal })
+      const { xml, picture } = await json('/sessions/' + info.id + '/layout', { signal: abort.signal }, tRef.current)
       if (abort.signal.aborted) return
       const binary = atob(picture)
       const bytes = new Uint8Array(binary.length)
@@ -571,16 +575,16 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
       try {
         if (frozen.current !== frame || abort.signal.aborted) return
         if (!matchesFrozenFrame(frame, bitmap)) {
-          setLayoutStatus('读取时画面有变化。可手动框选，或返回预览后再冻结一次。')
+          setLayoutStatus(tRef.current('layout.frameChanged'))
           return
         }
-        const nodes = androidLayout(xml, bitmap.width, bitmap.height)
+        const nodes = androidLayout(xml, bitmap.width, bitmap.height, tRef.current)
         setLayout(nodes)
-        setLayoutStatus(nodes.length ? '' : '当前页面没有可吸附的元素，可手动框选。')
+        setLayoutStatus(nodes.length ? '' : tRef.current('layout.empty'))
       } finally { bitmap.close() }
     } catch (failure) {
       if (!abort.signal.aborted && frozen.current === frame) {
-        setLayoutStatus(failure.message + ' 可以手动框选。')
+        setLayoutStatus(tRef.current('layout.fallbackManual', { message: localizeMessage(failure.message, tRef.current) }))
       }
     } finally {
       if (layoutCapture.current === abort) {
@@ -822,11 +826,11 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
     try {
       const image = document.createElement('canvas')
       drawMarkers(image, frame, [mark])
-      const png = await canvasBlob(image)
+      const png = await canvasBlob(image, tRef.current)
       if (!visible.current || tab.signal.aborted || frozen.current !== frame) {
-        throw new Error('请回到原会话后再加入草稿。')
+        throw new Error(tRef.current('draft.returnToSession'))
       }
-      const link = addDraft(ctx, draftAnnotations.actions(sessionId), sessionId, png, device, mark)
+      const link = addDraft(ctx, draftAnnotations.actions(sessionId), sessionId, png, device, mark, tRef.current)
       const attachmentId = draftAnnotations.track(sessionId, link, () => {
         setMarks(previous => previous.filter(item => item.attachmentId !== attachmentId))
         setActiveMark(previous => previous === mark.id ? null : previous)
@@ -834,7 +838,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
       nextMarkId.current++
       setMarks(previous => [...previous, { ...mark, attachmentId }])
       setPendingMark(null)
-      notice('标注引用和截图已加入草稿')
+      notice(tRef.current('inspector.addedToDraft'))
     } catch (failure) {
       setQuoteError(failure.message)
     } finally {
@@ -847,13 +851,13 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
     if (!frozen.current || !draftDevice.current) return
     try {
       if (action === 'copy') {
-        await navigator.clipboard.writeText(annotationText(draftDevice.current, marks))
-        notice('已复制注释')
+        await navigator.clipboard.writeText(annotationText(draftDevice.current, marks, tRef.current))
+        notice(tRef.current('inspector.copied'))
         return
       }
       const image = document.createElement('canvas')
       drawMarkers(image, frozen.current, marks)
-      const png = await canvasBlob(image)
+      const png = await canvasBlob(image, tRef.current)
       downloadBlob(png, 'mobile-preview.png')
     } catch (failure) {
       setError(failure.message)
@@ -866,72 +870,72 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
   const marking = mode === 'mark'
   const canTouch = canControl && !marking
   const pending = busy || (!!connected && !ready)
-  const activity = marking ? '已冻结' : pending ? '连接中' : connected && ready ? (still ? '截图预览' : '实时预览') : ''
+  const activity = marking ? t('activity.frozen') : pending ? t('activity.connecting') : connected && ready ? (still ? t('activity.snapshot') : t('activity.live')) : ''
   const activityState = marking ? 'idle' : pending ? 'ongoing' : still ? 'idle' : activity ? 'done' : undefined
   const filesOpen = !marking && !!connected?.files && fileSession === connected.id
-  return <section className="mdp-panel" aria-label="设备预览">
+  return <section className="mdp-panel" aria-label={t('tab.title')}>
     <div className="mdp-toolbar">
       <DevicePicker devices={inventory.devices} selected={selected} choice={choice} marking={marking}
         connectedId={connected?.device.id} activity={activity} activityState={activityState}
-        disabled={busy || marking || !inventory.devices.length}
+        disabled={busy || marking || !inventory.devices.length} t={t}
         onSelect={id => {
           const next = inventory.devices.find(device => device.id === id)
           if (!next) return
           setChoice(next.id)
           if (connected && connected.device.id !== next.id) void connect(next)
         }} />
-      <ToolButton label="刷新" icon={<IconRefreshOutlineRegular size={15} />} disabled={busy} onClick={() => refresh()} />
-      <ToolButton label="环境配置" icon={<IconSettingsOutlineRegular size={15} />} aria-expanded={setupOpen}
+      <ToolButton label={t('toolbar.refresh')} icon={<IconRefreshOutlineRegular size={15} />} disabled={busy} onClick={() => refresh()} />
+      <ToolButton label={t('toolbar.setup')} icon={<IconSettingsOutlineRegular size={15} />} aria-expanded={setupOpen}
         onClick={() => {
           setSetupOpen(!setupOpen)
           if (!setupOpen) { setSetupError(''); void checkEnvironment() }
         }} />
       {connected && <Button size="sm" className="mdp-disconnect" disabled={busy}
-        onClick={async () => { await stop(); notice('已断开设备') }}>断开</Button>}
+        onClick={async () => { await stop(); notice(t('toolbar.disconnectedNotice')) }}>{t('toolbar.disconnect')}</Button>}
     </div>
     {(connected || marking) && <div className="mdp-actionbar">
-      <div className="mdp-modes" role="group" aria-label="预览操作">
-        <Button size="sm" aria-pressed={mode === 'preview'} aria-label={marking ? '返回预览' : '预览'} disabled={!!pendingMark}
+      <div className="mdp-modes" role="group" aria-label={t('mode.group')}>
+        <Button size="sm" aria-pressed={mode === 'preview'} aria-label={marking ? t('mode.backToPreview') : t('mode.preview')} disabled={!!pendingMark}
           icon={marking ? <IconChevronLeftOutlineRegular size={14} /> : undefined}
           onClick={() => {
             if (marking) showLive()
             else { releaseInput(); setMode('preview') }
-          }}>预览</Button>
-        <Button size="sm" icon={<IconCursorOutlineRegular size={14} />} aria-label="操作设备"
+          }}>{t('mode.preview')}</Button>
+        <Button size="sm" icon={<IconCursorOutlineRegular size={14} />} aria-label={t('mode.controlAria')}
           disabled={marking || !canControl} aria-pressed={mode === 'control'} onClick={() => {
             setMode('control')
             canvas.current?.focus()
-          }}>操作</Button>
-        <Button size="sm" icon={<IconEditOutlineRegular size={14} />} aria-label="标注当前画面"
-          aria-pressed={marking} disabled={!ready} onClick={() => { if (!marking) freeze() }}>标注</Button>
+          }}>{t('mode.control')}</Button>
+        <Button size="sm" icon={<IconEditOutlineRegular size={14} />} aria-label={t('mode.annotateAria')}
+          aria-pressed={marking} disabled={!ready} onClick={() => { if (!marking) freeze() }}>{t('mode.annotate')}</Button>
       </div>
       <div className="mdp-context-actions">
         {marking && (layoutLoading || !!layout.length) && <Button size="sm" className="mdp-grid-toggle"
           icon={layoutLoading ? <StateDot state="ongoing" size={15} /> : <IconLayersOutlineRegular size={15} />}
           disabled={layoutLoading} aria-busy={layoutLoading} aria-pressed={showGrid}
-          onClick={() => setShowGrid(!showGrid)}>布局网格</Button>}
-        {!marking && still && <ToolButton label="更新截图" icon={<IconRefreshOutlineRegular size={15} />} onClick={() => grab()} />}
+          onClick={() => setShowGrid(!showGrid)}>{t('mode.layoutGrid')}</Button>}
+        {!marking && still && <ToolButton label={t('mode.refreshSnapshot')} icon={<IconRefreshOutlineRegular size={15} />} onClick={() => grab()} />}
         {!marking && connected && (ready || connected.files) && <CaptureControls key={connected.id}
           ready={ready} canRecord={ready && connected.mode !== 'snapshot' && canRecordCanvas(canvas.current)}
           canOpenCamera={connected.camera} openingCamera={cameraOpening === connected.id}
-          hasFiles={!!connected.files} filesOpen={filesOpen}
+          hasFiles={!!connected.files} filesOpen={filesOpen} t={t}
           recording={recording} onAction={capture} onStop={finishRecording} />}
       </div>
     </div>}
     {mode === 'control' && !!connected?.buttons?.length &&
-      <DeviceButtons key={'buttons:' + connected.id} buttons={connected.buttons} onPress={key => {
+      <DeviceButtons key={'buttons:' + connected.id} buttons={connected.buttons} t={t} onPress={key => {
         operation.current?.queue?.push({ kind: 'key', key })
         canvas.current?.focus({ preventScroll: true })
       }} />}
     {!!(error || inventory.errors.length) && <div className="mdp-feedback" role="alert">
       <IconWarningOutlineRegular size={15} />
-      <span>{[error, ...inventory.errors].filter(Boolean).join('\n')}</span>
+      <span>{[error, ...inventory.errors].filter(Boolean).map(message => localizeMessage(message, t)).join('\n')}</span>
     </div>}
     {setupOpen && <SetupPanel report={environment} checking={setupChecking} error={setupError}
-      installing={setupInstalling} initialTab={selected?.platform === 'ios' ? 'ios' : 'android'}
+      installing={setupInstalling} initialTab={selected?.platform === 'ios' ? 'ios' : 'android'} t={t}
       onCheck={() => { setSetupError(''); void checkEnvironment(); void refresh() }}
       onInstall={installEnvironment} onClose={() => setSetupOpen(false)} />}
-    {filesOpen && tab.visible && <DeviceFiles key={'files:' + connected.id} session={connected} load={post} request={request}
+    {filesOpen && tab.visible && <DeviceFiles key={'files:' + connected.id} session={connected} load={(path, data, options) => post(path, data, options, tRef.current)} request={request} t={t}
       onClose={() => setFileSession(null)} />}
     {!marking && status && !pending && !error && <p className="mdp-notice mdp-status" role="status">{status}</p>}
     <div className="mdp-workspace" data-marking={marking}>
@@ -940,17 +944,17 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
           {!ready && <div className="mdp-placeholder">
             <div className="mdp-placeholder-icon">{pending ? <StateDot state="ongoing" size={21} /> :
               <PreviewGlyph size={24} />}</div>
-            <strong>{pending ? '正在连接手机' : inventory.devices.length ? '预览手机画面' : '尚未检测到手机'}</strong>
-            {pending ? <span>正在等待画面…</span> : selected?.state === 'device' ? <div className="mdp-connect-actions">
-              <Button size="sm" variant="primary" aria-label="连接" onClick={() => connect(selected)}>连接手机</Button>
+            <strong>{pending ? t('stage.connecting') : inventory.devices.length ? t('stage.readyTitle') : t('stage.emptyTitle')}</strong>
+            {pending ? <span>{t('stage.waitingFrame')}</span> : selected?.state === 'device' ? <div className="mdp-connect-actions">
+              <Button size="sm" variant="primary" aria-label={t('stage.connectAria')} onClick={() => connect(selected)}>{t('stage.connect')}</Button>
               {selected.platform === 'ios' && !selected.simulator && inventory.tools.goIos && <Button size="sm" variant="outline"
-                onClick={() => connect(selected, true)}>仅截图</Button>}
-            </div> : <span>请连接并授权手机，或启动本机模拟器</span>}
+                onClick={() => connect(selected, true)}>{t('stage.snapshotOnly')}</Button>}
+            </div> : <span>{t('stage.emptyHint')}</span>}
           </div>}
           <div className="mdp-frame" hidden={!ready}>
             <canvas ref={canvas} className="mdp-surface" data-mode={mode} data-interactive={canTouch}
-              tabIndex={0} aria-label="手机画面" onPointerDown={down} onPointerMove={move}
-              aria-description={canTouch ? '点击或拖动画面可操作手机' : undefined}
+              tabIndex={0} aria-label={t('stage.surfaceAria')} onPointerDown={down} onPointerMove={move}
+              aria-description={canTouch ? t('stage.surfaceInteractive') : undefined}
               onPointerLeave={() => { if (marking) setHovered(null) }}
               onPointerUp={event => up(event)} onPointerCancel={event => up(event, true)}
               onLostPointerCapture={event => up(event, true)} onKeyDown={event => keyboard(event, true)}
@@ -960,35 +964,35 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
           </div>
         </div>
         {marking && <div className="mdp-canvas-caption">
-          {layoutLoading ? <span className="mdp-status" role="status">正在读取布局，可以先拖动框选</span> :
+          {layoutLoading ? <span className="mdp-status" role="status">{t('layout.loading')}</span> :
             layoutStatus ? <span className="mdp-status" role="status">{layoutStatus}</span> :
             <span className="mdp-layout-hint" title={layoutTitle(hovered)}>
-              {hovered ? layoutTitle(hovered) : layout.length ? '点击吸附 · Option / Alt 选父级 · 拖动框选' : '点击打点或拖动框选'}
+              {hovered ? layoutTitle(hovered) : layout.length ? t('layout.hintSnap') : t('layout.hintManual')}
             </span>}
         </div>}
         {pendingMark && <AnnotationPopup key={pendingMark.id} mark={pendingMark} canvas={canvas} viewport={viewport}
-          busy={adding} error={quoteError} onAdd={addAnnotation} onCancel={() => {
+          busy={adding} error={quoteError} t={t} onAdd={addAnnotation} onCancel={() => {
             setPendingMark(null)
             setActiveMark(null)
             setQuoteError('')
             canvas.current?.focus({ preventScroll: true })
           }} />}
       </div>
-      {marking && <aside className="mdp-inspector" aria-label="标注列表">
+      {marking && <aside className="mdp-inspector" aria-label={t('inspector.aria')}>
         <header className="mdp-inspector-header">
-          <h3>标注</h3>
-          {!!marks.length && <span aria-label={marks.length + ' 条标注'}>{marks.length}</span>}
+          <h3>{t('inspector.title')}</h3>
+          {!!marks.length && <span aria-label={t('inspector.countAria', { count: marks.length })}>{marks.length}</span>}
         </header>
         <div className="mdp-inspector-scroll">
           {marks.length ? <ol className="mdp-annotations">
             {marks.map(mark => <li className="mdp-annotation" data-selected={activeMark === mark.id} key={mark.id}>
               <div className="mdp-annotation-heading">
-                <button type="button" className="mdp-marker" aria-label={'选中标注 ' + mark.id}
+                <button type="button" className="mdp-marker" aria-label={t('inspector.selectAria', { id: mark.id })}
                   aria-pressed={activeMark === mark.id} onClick={() => setActiveMark(mark.id)}>{mark.id}</button>
                 <span className="mdp-layout-hint" title={layoutTitle(mark.element)}>
-                  {layoutTitle(mark.element, true) || '手动标注'}
+                  {layoutTitle(mark.element, true) || t('inspector.manualLabel')}
                 </span>
-                <ToolButton label={'移除标注 ' + mark.id} icon={<IconTrashOutlineRegular size={14} />}
+                <ToolButton label={t('inspector.removeAria', { id: mark.id })} icon={<IconTrashOutlineRegular size={14} />}
                   onClick={() => {
                     try { draftAnnotations.remove(sessionId, mark.attachmentId) }
                     catch (failure) { setError(failure.message) }
@@ -998,14 +1002,14 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
             </li>)}
           </ol> : !pendingMark && <div className="mdp-inspector-empty">
             <IconEditOutlineRegular size={18} />
-            <span>在画面上选中一个区域，添加备注</span>
+            <span>{t('inspector.empty')}</span>
           </div>}
         </div>
         <footer className="mdp-footer">
           {status && <p className="mdp-status" role="status">{status}</p>}
           <div className="mdp-footer-actions">
-            <ToolButton label="导出 PNG" icon={<IconDownloadOutlineRegular size={15} />} onClick={() => exportAnnotations('export')} />
-            <ToolButton label="复制注释" icon={<IconCopyOutlineRegular size={15} />} onClick={() => exportAnnotations('copy')} />
+            <ToolButton label={t('inspector.exportPng')} icon={<IconDownloadOutlineRegular size={15} />} onClick={() => exportAnnotations('export')} />
+            <ToolButton label={t('inspector.copyNotes')} icon={<IconCopyOutlineRegular size={15} />} onClick={() => exportAnnotations('copy')} />
           </div>
         </footer>
       </aside>}
@@ -1017,15 +1021,17 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations }) {
       setText('')
       canvas.current?.focus()
     }}>
-      <Input className="mdp-text" aria-label="输入到 Android" placeholder="向当前输入框粘贴文字"
+      <Input className="mdp-text" aria-label={t('textbar.inputAria')} placeholder={t('textbar.placeholder')}
         value={text} onChange={event => setText(event.target.value)} maxLength={1000} />
-      <Button size="sm" type="submit" disabled={!text}>发送文字</Button>
+      <Button size="sm" type="submit" disabled={!text}>{t('textbar.send')}</Button>
     </form>}
   </section>
 }
 
 export function apply(ctx) {
-  const draftAnnotations = createDraftAnnotations(ctx.conversation)
+  ctx.effect(() => ctx.locale.register(LOCALE_NS, { zh, en }))
+  const t = ctx.locale.bind(LOCALE_NS)
+  const draftAnnotations = createDraftAnnotations(ctx.conversation, t)
   const visited = new Set()
   const sidebar = ctx.sidebarRight
 
@@ -1051,15 +1057,15 @@ export function apply(ctx) {
     }, [sessionId])
   }
 
-  function PreviewShortcut({ sessionId }) {
+  function PreviewShortcut({ sessionId, t: translate = defaultT }) {
     useOpenPreviewOnce(sessionId)
-    return <ToolButton label="设备预览" icon={<PreviewGlyph size={16} />} onClick={openPreview} />
+    return <ToolButton label={translate('tab.title')} icon={<PreviewGlyph size={16} />} onClick={openPreview} />
   }
 
-  function DeviceButton({ sessionId }) {
+  function DeviceButton({ sessionId, t: translate = defaultT }) {
     useOpenPreviewOnce(sessionId)
     return <Button size="sm" className="mdp-composer-button" icon={<PreviewGlyph size={16} />}
-      title="打开设备预览" onClick={openPreview}>设备预览</Button>
+      title={translate('shortcut.openTitle')} onClick={openPreview}>{translate('tab.title')}</Button>
   }
 
   function DraftSync({ sessionId, inputActions, useInput }) {
@@ -1091,13 +1097,14 @@ export function apply(ctx) {
     return () => stylesheet.remove()
   })
   ctx.effect(() => ctx.sidebarRightTabs.register({
-    id: PACKAGE, kind: KIND, keepMounted: true, title: () => '设备预览',
-    guide: [{ id: 'open', order: 45, title: () => '设备预览', description: () => '连接、操作和标注手机画面',
+    id: PACKAGE, kind: KIND, keepMounted: true, title: () => t('tab.title'),
+    guide: [{ id: 'open', order: 45, title: () => t('tab.title'), description: () => t('guide.description'),
       icon: props => <PreviewGlyph {...props} accent />,
     }],
   }))
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register(
-    { name: 'sidebar.right.pane.tab', key: PACKAGE }, props => <Panel {...props} ctx={ctx} draftAnnotations={draftAnnotations} />,
+    { name: 'sidebar.right.pane.tab', key: PACKAGE, locale: LOCALE_NS },
+    props => <Panel {...props} ctx={ctx} draftAnnotations={draftAnnotations} />,
   )))
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register(
     { name: 'sidebar.right.pane.tab.title', key: PACKAGE }, function PreviewTitle({ useTabInfo }) {
@@ -1106,12 +1113,12 @@ export function apply(ctx) {
     },
   )))
   ctx.effect(() => ctx.slots.inject('conversation.input.left', () => ctx.slots.register(
-    { name: 'conversation.input.left', id: PACKAGE }, DeviceButton,
+    { name: 'conversation.input.left', id: PACKAGE, locale: LOCALE_NS }, DeviceButton,
   )))
   ctx.effect(() => ctx.slots.inject('conversation.input.overlay', () => ctx.slots.register(
     { name: 'conversation.input.overlay', id: PACKAGE }, DraftSync,
   )))
   ctx.effect(() => ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register(
-    { name: 'conversation.session.header.utilities', id: PACKAGE }, PreviewShortcut,
+    { name: 'conversation.session.header.utilities', id: PACKAGE, locale: LOCALE_NS }, PreviewShortcut,
   )))
 }

@@ -1,3 +1,5 @@
+import { defaultT } from './locales.js'
+
 const HID_KEYS = Object.freeze({
   Enter: 40, Escape: 41, Backspace: 42, Tab: 43, Space: 44,
   Minus: 45, Equal: 46, BracketLeft: 47, BracketRight: 48, Backslash: 49,
@@ -15,7 +17,7 @@ export function hidUsage(code) {
 }
 
 // Keep down and up ordered with the newest movement while the Host is busy.
-export function inputQueue(send, fault) {
+export function inputQueue(send, fault, t = defaultT) {
   const pending = []
   let running = false
   let closed = false
@@ -41,7 +43,7 @@ export function inputQueue(send, fault) {
         pending[pending.length - 1] = event
       } else if (pending.length >= 24) {
         pending.splice(0)
-        fault(new Error('设备输入积压，请重新连接。'))
+        fault(new Error(t('error.inputBacklog')))
         return
       } else pending.push(event)
       void drain()

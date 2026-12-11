@@ -1,13 +1,14 @@
 import { clamp } from './geometry.js'
+import { defaultT } from './locales.js'
 
 const BOUNDS = /^\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]$/
 const MAX_NODES = 6000
 
-export function androidLayout(xml, width, height) {
+export function androidLayout(xml, width, height, t = defaultT) {
   const document = new DOMParser().parseFromString(xml, 'application/xml')
   const root = document.documentElement
   if (root.localName !== 'hierarchy' || document.querySelector('parsererror')) {
-    throw new Error('Android 布局格式无效。')
+    throw new Error(t('layout.invalidXml'))
   }
   const pending = [{ source: root, parent: null, depth: 0 }]
   const nodes = []

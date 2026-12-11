@@ -4,6 +4,7 @@ import {
   IconFolderOpenOutlineRegular, IconRefreshOutlineRegular, StateDot,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import { downloadBlob } from './capture.js'
+import { defaultT, displayFileRoot, localizeMessage } from './locales.js'
 
 function formatSize(bytes) {
   if (bytes < 1024) return bytes + ' B'
@@ -11,7 +12,7 @@ function formatSize(bytes) {
   return (bytes / (1024 * 1024)).toFixed(1) + ' MiB'
 }
 
-export function DeviceFiles({ session, load, request, onClose }) {
+export function DeviceFiles({ session, load, request, onClose, t = defaultT }) {
   const [path, setPath] = useState([])
   const [reload, setReload] = useState(0)
   const [result, setResult] = useState(null)
@@ -53,12 +54,12 @@ export function DeviceFiles({ session, load, request, onClose }) {
       })
       if (!response.ok) {
         const result = await response.json().catch(() => ({}))
-        throw new Error(result.error || '文件下载失败。')
+        throw new Error(result.error || t('files.downloadFailed'))
       }
       const file = await response.blob()
       if (abort.signal.aborted) return
       downloadBlob(file, entry.name)
-      setNotice('已下载 ' + entry.name)
+      setNotice(entry.name)
     } catch (failure) {
       if (!abort.signal.aborted) setError(failure.message)
     } finally {
@@ -66,23 +67,23 @@ export function DeviceFiles({ session, load, request, onClose }) {
     }
   }
 
-  const heading = [session.files.root, ...path].join(' / ')
-  return <section className="mdp-files" aria-label="设备文件">
+  const heading = [displayFileRoot(session.files.root, t), ...path].join(' / ')
+  return <section className="mdp-files" aria-label={t('files.aria')}>
     <header className="mdp-files-header">
-      {path.length > 0 && <Button size="sm" className="mdp-icon-button" aria-label="上一级"
+      {path.length > 0 && <Button size="sm" className="mdp-icon-button" aria-label={t('files.up')}
         disabled={busy} icon={<IconChevronLeftOutlineRegular size={15} />} onClick={() => navigate(path.slice(0, -1))} />}
       <h3 title={heading}>{heading}</h3>
-      <Button size="sm" className="mdp-icon-button" aria-label="刷新文件" disabled={busy}
+      <Button size="sm" className="mdp-icon-button" aria-label={t('files.refresh')} disabled={busy}
         icon={<IconRefreshOutlineRegular size={15} />} onClick={() => navigate()} />
-      <Button size="sm" className="mdp-icon-button" aria-label="关闭设备文件"
+      <Button size="sm" className="mdp-icon-button" aria-label={t('files.close')}
         icon={<IconCloseOutlineRegular size={15} />} onClick={onClose} />
     </header>
-    {error && <p className="mdp-files-message" role="alert">{error}</p>}
+    {error && <p className="mdp-files-message" role="alert">{localizeMessage(error, t)}</p>}
     {busy && <p className="mdp-files-message" role="status">
-      <StateDot state="ongoing" size={12} />{transfer ? '正在下载 ' + transfer.name : '正在读取文件…'}
+      <StateDot state="ongoing" size={12} />{transfer ? t('files.downloading', { name: transfer.name }) : t('files.loading')}
     </p>}
-    {notice && <p className="mdp-files-message" role="status">{notice}</p>}
-    {result && (result.entries.length ? <ul className="mdp-file-list" aria-label="当前目录">
+    {notice && <p className="mdp-files-message" role="status">{t('files.downloaded', { name: notice })}</p>}
+    {result && (result.entries.length ? <ul className="mdp-file-list" aria-label={t('files.listAria')}>
       {result.entries.map(entry => <li key={entry.name}>
         {entry.kind === 'folder' ? <Button size="sm" className="mdp-file-label" disabled={busy}
           onClick={() => navigate([...path, entry.name])}>
@@ -94,13 +95,13 @@ export function DeviceFiles({ session, load, request, onClose }) {
             <span className="mdp-file-name" title={entry.name}>{entry.name}</span>
           </span>
           <span className="mdp-file-size">{formatSize(entry.bytes)}</span>
-          <Button size="sm" className="mdp-icon-button" aria-label={'下载 ' + entry.name}
+          <Button size="sm" className="mdp-icon-button" aria-label={t('files.downloadAria', { name: entry.name })}
             disabled={busy || entry.bytes > session.files.maxBytes}
-            title={entry.bytes > session.files.maxBytes ? '单个文件最多可下载 ' + formatSize(session.files.maxBytes) : '下载'}
+            title={entry.bytes > session.files.maxBytes ? t('files.tooLargeTitle', { limit: formatSize(session.files.maxBytes) }) : t('files.downloadTitle')}
             icon={<IconDownloadOutlineRegular size={15} />} onClick={() => download(entry)} />
         </>}
       </li>)}
-    </ul> : <p className="mdp-files-message">此目录没有可下载的文件或子目录</p>)}
-    {result?.truncated && <p className="mdp-files-message">目录较大，已显示前 {result.entries.length} 项</p>}
+    </ul> : <p className="mdp-files-message">{t('files.empty')}</p>)}
+    {result?.truncated && <p className="mdp-files-message">{t('files.truncated', { count: result.entries.length })}</p>}
   </section>
 }

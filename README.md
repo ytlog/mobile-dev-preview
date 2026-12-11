@@ -13,7 +13,7 @@ No more taking screenshots on your phone, transferring files to your computer, o
 
 - **Pinpoint UI annotations** — Freeze the current screen, click to snap onto an Android UI element (automatically capturing its control type and resource ID when available), or drag a box / drop a point anywhere on the screen. Each sidebar mark, draft quote, and numbered screenshot stays linked in sync: deleting any one removes the other two.
 - **Live preview & direct control** — Switch between connected devices right inside the sidebar. On supported Android and iPhone connections, tap, swipe, paste text, and trigger hardware buttons (Back, Home, Volume, Mute, Power, Lock) directly from your desktop.
-- **Screenshots, recording & device files** — Save clean PNG screenshots or record screen clips (up to 5 minutes) from the **Capture** (采集) menu. Browse and download files from device storage (up to 32 MiB per file), or launch the Android camera and pull newly captured photos via **Capture → Device files** (采集 → 设备文件).
+- **Screenshots, recording & device files** — Save clean PNG screenshots or record screen clips (up to 5 minutes) from the **Capture** menu. Browse and download files from device storage (up to 32 MiB per file), or launch the Android camera and pull newly captured photos via **Capture → Device files**.
 - **Local-first by design** — Live screen streams stay strictly on your computer. Only the screenshots you explicitly add to the draft are attached to your conversation.
 
 ## Supported devices
@@ -34,14 +34,14 @@ No more taking screenshots on your phone, transferring files to your computer, o
 ### 1. Install the plugin
 
 1. Open the [Alpha release](https://github.com/ytlog/mobile-dev-preview/releases/tag/v0.1.0-alpha.1) and download [`dsh-mobile-dev-preview-0.1.0-alpha.1.tgz`](https://github.com/ytlog/mobile-dev-preview/releases/download/v0.1.0-alpha.1/dsh-mobile-dev-preview-0.1.0-alpha.1.tgz) from **Assets**. Keep the `.tgz` file intact.
-2. In DeepSeek Harness Desktop, open **Plugins → Add plugin** (插件 → 添加插件). If prompted, choose **Install a third-party plugin** (安装第三方插件).
+2. In DeepSeek Harness Desktop, open **Plugins → Add plugin**. If prompted, choose **Install a third-party plugin**.
 3. Select the local file or path option, then select the downloaded `.tgz` or paste its absolute path. Restart Harness when prompted.
 
 Prefer the terminal? See [Install with the CLI](docs/advanced.md#install-with-the-cli).
 
 ### 2. Connect your device
 
-Open **Device Preview** (设备预览) from the conversation header or composer toolbar, then click **Environment Setup** (环境配置) in the preview toolbar. The setup panel automatically checks required dependencies, reuses compatible tools already on your machine, and lets you install anything missing.
+Open **Device Preview** from the conversation header or composer toolbar, then click **Environment Setup** in the preview toolbar. The setup panel automatically checks required dependencies, reuses compatible tools already on your machine, and lets you install anything missing.
 
 | Device | First-time setup |
 | --- | --- |
@@ -49,13 +49,13 @@ Open **Device Preview** (设备预览) from the conversation header or composer 
 | **iOS Simulator (macOS)** | Install an iOS Simulator runtime in Xcode, boot a simulator, and refresh the device list in Harness. |
 | **iPhone, iOS 27+ (macOS / Windows)** | Connect over USB, unlock the phone, tap **Trust This Computer**, and enable **Developer Mode**. Install the required tools in **Environment Setup → iPhone**, then run the developer image mount command shown in the panel. |
 
-Pick your device from the list and click **Connect** (连接手机). If your device does not appear or you need Windows USB drivers, see [Device setup and troubleshooting](docs/advanced.md#device-setup).
+Pick your device from the list and click **Connect**. If your device does not appear or you need Windows USB drivers, see [Device setup and troubleshooting](docs/advanced.md#device-setup).
 
 ### 3. Add your first annotation
 
-1. Navigate to the screen you want to discuss and click **Annotate** (标注) to freeze the frame.
+1. Navigate to the screen you want to discuss and click **Annotate** to freeze the frame.
 2. **Select the target:** drag a box around the issue, or—on Android—hover and click a UI control once the layout loads.
-3. **Describe the change:** write your note in the popup and click **Add to Draft** (加入草稿).
+3. **Describe the change:** write your note in the popup and click **Add to Draft**.
 
 Verify that the numbered PNG and note reference appear in your composer draft, then send your message with an image-capable model.
 

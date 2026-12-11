@@ -9,6 +9,7 @@ import { createDraftAnnotations } from '../src/client/draft-annotations.js'
 import { drawAnnotationOverlay, drawLayoutGrid, notePosition, pointOnFrame, unrotate } from '../src/client/geometry.js'
 import { hidUsage, inputQueue } from '../src/client/input.js'
 import { hitLayout, parentElement, similarPixels } from '../src/client/layout.js'
+import { createTranslator, displayDeviceName, displayFileRoot, en, localizeMessage, zh } from '../src/client/locales.js'
 import { androidButtons, iphoneButtons, shortcutKey } from '../src/device-commands.js'
 import { filePath } from '../src/device-files.js'
 import { createMobileHost, validateInput } from '../src/host.js'
@@ -339,4 +340,27 @@ test('reconnecting replaces an old preview and stops renewing abandoned sessions
   t.mock.timers.tick(5000)
   assert.equal((await heartbeat(second, 'reopened-window')).status, 404)
   assert.equal((await open('third-window', false)).status, 201)
+})
+
+test('client locales keep zh and en keys aligned and localize host strings', () => {
+  assert.deepEqual(Object.keys(en).sort(), Object.keys(zh).sort())
+  for (const key of Object.keys(zh)) {
+    assert.equal(typeof zh[key], 'string')
+    assert.equal(typeof en[key], 'string')
+    assert.ok(zh[key].length > 0, `empty zh key: ${key}`)
+    assert.ok(en[key].length > 0, `empty en key: ${key}`)
+  }
+  const tEn = createTranslator(en)
+  const tZh = createTranslator(zh)
+  assert.equal(tEn('popup.aria', { id: 3 }), 'Note for annotation 3')
+  assert.equal(tZh('popup.aria', { id: 3 }), '标注 3 备注')
+  assert.equal(displayDeviceName({ name: 'iPhone 17 模拟器', simulator: true }, tEn), 'iPhone 17 Simulator')
+  assert.equal(displayDeviceName({ name: 'iPhone 17 模拟器', simulator: true }, tZh), 'iPhone 17 模拟器')
+  assert.equal(displayFileRoot('共享存储', tEn), 'Shared storage')
+  assert.equal(displayFileRoot('模拟器媒体', tEn), 'Simulator Media')
+  assert.equal(displayFileRoot('iPhone 媒体', tEn), 'iPhone Media')
+  assert.equal(localizeMessage('找不到 Android SDK 的 adb。', tEn), 'Could not find Android SDK adb.')
+  assert.equal(localizeMessage('Android · 找不到 Android SDK 的 adb。', tEn), 'Android · Could not find Android SDK adb.')
+  assert.equal(localizeMessage('iPhone 输入失败，状态 502', tEn), 'iPhone input failed with status 502')
+  assert.equal(localizeMessage('找不到 Android SDK 的 adb。', tZh), '找不到 Android SDK 的 adb。')
 })

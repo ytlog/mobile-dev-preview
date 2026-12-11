@@ -2,13 +2,14 @@ import React, { useEffect, useState } from 'react'
 import {
   Button, Menu, IconFolderOpenOutlineRegular, IconScreenshotOutlineRegular, IconStopFillRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives'
+import { defaultT } from './locales.js'
 
 function elapsedLabel(seconds) {
   return [Math.floor(seconds / 60), seconds % 60].map(value => String(value).padStart(2, '0')).join(':')
 }
 
 export function CaptureControls({
-  ready, canRecord, canOpenCamera, openingCamera, recording, hasFiles, filesOpen, onAction, onStop,
+  ready, canRecord, canOpenCamera, openingCamera, recording, hasFiles, filesOpen, onAction, onStop, t = defaultT,
 }) {
   const [open, setOpen] = useState(false)
   const [elapsed, setElapsed] = useState(0)
@@ -22,13 +23,13 @@ export function CaptureControls({
 
   const items = []
   if (ready) {
-    items.push({ id: 'screenshot', label: '保存截图（PNG）' })
-    if (canRecord && !recording) items.push({ id: 'record', label: '开始录屏' })
-    if (canOpenCamera) items.push({ id: 'camera', label: openingCamera ? '正在打开相机…' : '打开相机', disabled: openingCamera })
+    items.push({ id: 'screenshot', label: t('capture.screenshot') })
+    if (canRecord && !recording) items.push({ id: 'record', label: t('capture.record') })
+    if (canOpenCamera) items.push({ id: 'camera', label: openingCamera ? t('capture.openingCamera') : t('capture.camera'), disabled: openingCamera })
   }
   if (hasFiles) {
     if (items.length) items.push({ id: 'files-separator', type: 'separator' })
-    items.push({ id: 'files', label: filesOpen ? '关闭设备文件' : '设备文件',
+    items.push({ id: 'files', label: filesOpen ? t('capture.closeFiles') : t('capture.files'),
       icon: <IconFolderOpenOutlineRegular size={15} /> })
   }
 
@@ -37,11 +38,11 @@ export function CaptureControls({
       align="end" portal autoFocus
       items={items}
       anchor={<Button size="sm" aria-haspopup="menu" aria-expanded={open}
-        icon={<IconScreenshotOutlineRegular size={15} />} onClick={() => setOpen(!open)}>采集</Button>} />
-    {recording && <Button size="sm" className="mdp-recording" aria-label={recording.saving ? undefined : '停止录屏'}
-      title={recording.saving ? undefined : '停止并保存录屏'} disabled={recording.saving}
+        icon={<IconScreenshotOutlineRegular size={15} />} onClick={() => setOpen(!open)}>{t('capture.menu')}</Button>} />
+    {recording && <Button size="sm" className="mdp-recording" aria-label={recording.saving ? undefined : t('capture.stopRecordingAria')}
+      title={recording.saving ? undefined : t('capture.stopRecordingTitle')} disabled={recording.saving}
       icon={<IconStopFillRegular size={13} />} onClick={onStop}>
-      {recording.saving ? '正在保存…' : '录制中 ' + elapsedLabel(elapsed)}
+      {recording.saving ? t('capture.saving') : t('capture.recording', { elapsed: elapsedLabel(elapsed) })}
     </Button>}
   </>
 }

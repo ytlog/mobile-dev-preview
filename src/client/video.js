@@ -1,4 +1,5 @@
 import { asView, ByteReader, coreDevicePackets } from '../packets.js'
+import { defaultT } from './locales.js'
 
 function appendBytes(first, second) {
   const data = new Uint8Array(first.length + second.length)
@@ -7,7 +8,7 @@ function appendBytes(first, second) {
   return data
 }
 
-export function avcCodec(config) {
+export function avcCodec(config, t = defaultT) {
   // Annex B, with either a 3-byte or 4-byte start code.
   for (let i = 0; i + 6 < config.length; i++) {
     if (config[i] !== 0 || config[i + 1] !== 0 || config[i + 2] !== 1) continue
@@ -15,10 +16,10 @@ export function avcCodec(config) {
     const signature = [...config.subarray(i + 4, i + 7)].map(n => n.toString(16).padStart(2, '0')).join('')
     return 'avc1.' + signature
   }
-  throw new Error('scrcpy 返回了未识别的 H.264 配置。')
+  throw new Error(t('error.scrcpyBadConfig'))
 }
 
-function decoderFor(paint, onError) {
+function decoderFor(paint, onError, t) {
   let decoder
   let needsKey = true
   return {
@@ -26,7 +27,7 @@ function decoderFor(paint, onError) {
       if (decoder && decoder.state !== 'closed') decoder.close()
       decoder = undefined
       needsKey = true
-      if (!globalThis.VideoDecoder) throw new Error('当前 Harness 运行环境不支持 WebCodecs。')
+      if (!globalThis.VideoDecoder) throw new Error(t('error.noWebCodecs'))
       const { supported } = await VideoDecoder.isConfigSupported(config)
       if (!supported) return false
       decoder = new VideoDecoder({
@@ -50,9 +51,9 @@ function decoderFor(paint, onError) {
   }
 }
 
-async function androidVideo(reader, output, onFormat) {
+async function androidVideo(reader, output, onFormat, t) {
   const name = new TextDecoder().decode(await reader.read(4))
-  if (name !== 'h264') throw new Error('scrcpy 未返回 H.264 视频。')
+  if (name !== 'h264') throw new Error(t('error.scrcpyNotH264'))
   let width, height, config
   for (let header; (header = await reader.read(12, true));) {
     const view = asView(header)
@@ -66,8 +67,8 @@ async function androidVideo(reader, output, onFormat) {
     const data = await reader.read(view.getUint32(8))
     if (header[0] & 0x40) {
       config = data
-      if (!await output.configure({ codec: avcCodec(data), optimizeForLatency: true })) {
-        throw new Error('当前环境无法解码来自 Android 的 H.264 视频。')
+      if (!await output.configure({ codec: avcCodec(data, t), optimizeForLatency: true })) {
+        throw new Error(t('error.androidDecodeFailed'))
       }
       continue
     }
@@ -91,41 +92,41 @@ function formatFor(settings) {
     rotation: Number(settings.display?.rotation ?? 0) }
 }
 
-async function iphoneVideo(reader, output, onFormat, initialConfig) {
+async function iphoneVideo(reader, output, onFormat, initialConfig, t) {
   let timestamp = 0
   let config = initialConfig
   for await (const { type, data } of coreDevicePackets(reader)) {
     if (type === 3) {
       const settings = JSON.parse(new TextDecoder().decode(data))
       config = hevcConfig(settings)
-      if (!await output.configure(config)) throw new Error('当前环境不支持这个 HEVC 编码。')
+      if (!await output.configure(config)) throw new Error(t('error.hevcUnsupported'))
       onFormat(formatFor(settings))
     } else if (type === 4) {
       onFormat({ rotation: JSON.parse(new TextDecoder().decode(data)).rotation })
     } else if (type === 5) {
-      if (JSON.parse(new TextDecoder().decode(data)).disconnected) throw new Error('iPhone 已断开。')
+      if (JSON.parse(new TextDecoder().decode(data)).disconnected) throw new Error(t('error.iphoneDisconnected'))
     } else if (type === 0 || type === 1 || type === 2) {
-      if (type === 2 && !await output.configure(config)) throw new Error('当前环境不支持这个 HEVC 编码。')
+      if (type === 2 && !await output.configure(config)) throw new Error(t('error.hevcUnsupported'))
       output.push(data, type !== 1, timestamp)
       timestamp += 16_667
     }
   }
 }
 
-async function codecSettings(request, path, signal) {
+async function codecSettings(request, path, signal, t) {
   for (let i = 0; i < 5; i++) {
     const response = await request(path + '/codec', { signal })
     if (response.ok) return response.json()
     await response.body?.cancel()
     await new Promise(resolve => setTimeout(resolve, 250))
   }
-  throw new Error('iPhone 未返回视频编码配置，请检查开发者镜像后重连。')
+  throw new Error(t('error.iphoneNoCodec'))
 }
 
 const AVC_MP4 = 'video/mp4; codecs="avc1.42C02A"'
 
-async function mp4Video(request, path, signal, paint, fault) {
-  if (!globalThis.MediaSource?.isTypeSupported(AVC_MP4)) throw new Error('当前环境无法播放转换后的 H.264。')
+async function mp4Video(request, path, signal, paint, fault, t) {
+  if (!globalThis.MediaSource?.isTypeSupported(AVC_MP4)) throw new Error(t('error.mp4Unsupported'))
   const response = await request(path + '/mp4', { signal })
   if (!response.ok) throw new Error((await response.json()).error)
   const media = new MediaSource()
@@ -182,26 +183,26 @@ async function mp4Video(request, path, signal, paint, fault) {
   }
 }
 
-export async function monitorVideo(info, request, signal, paint, onFormat, onError) {
+export async function monitorVideo(info, request, signal, paint, onFormat, onError, t = defaultT) {
   const path = '/sessions/' + info.id
-  const decoder = decoderFor(paint, onError)
+  const decoder = decoderFor(paint, onError, t)
   let initialConfig
   try {
     if (info.mode === 'coredevice') {
-      const settings = await codecSettings(request, path, signal)
+      const settings = await codecSettings(request, path, signal, t)
       onFormat(formatFor(settings))
       initialConfig = hevcConfig(settings)
       if (!globalThis.VideoDecoder || !await decoder.configure(initialConfig)) {
-        if (!info.h264Fallback) throw new Error('当前电脑无法解码 HEVC。安装 FFmpeg 可使用 H.264，或改用截图。')
-        return await mp4Video(request, path, signal, paint, onError)
+        if (!info.h264Fallback) throw new Error(t('error.hevcNeedsFfmpeg'))
+        return await mp4Video(request, path, signal, paint, onError, t)
       }
     }
     const response = await request(path + '/video', { signal })
     if (!response.ok) throw new Error((await response.json()).error)
     const reader = new ByteReader(response.body)
     try {
-      if (info.mode === 'scrcpy') await androidVideo(reader, decoder, onFormat)
-      else await iphoneVideo(reader, decoder, onFormat, initialConfig)
+      if (info.mode === 'scrcpy') await androidVideo(reader, decoder, onFormat, t)
+      else await iphoneVideo(reader, decoder, onFormat, initialConfig, t)
     } finally {
       await reader.close()
     }

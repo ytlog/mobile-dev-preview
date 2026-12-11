@@ -1,10 +1,12 @@
+import { defaultT } from './locales.js'
+
 const RECORD_FPS = 24
 const RECORD_LIMIT_MS = 5 * 60 * 1000
 const RECORD_LIMIT_BYTES = 96 * 1024 * 1024
 const BITRATE = 2400000
 
-export const canvasBlob = canvas => new Promise((resolve, reject) =>
-  canvas.toBlob(value => value ? resolve(value) : reject(new Error('无法导出画面。')), 'image/png'))
+export const canvasBlob = (canvas, t = defaultT) => new Promise((resolve, reject) =>
+  canvas.toBlob(value => value ? resolve(value) : reject(new Error(t('error.exportFailed'))), 'image/png'))
 
 export function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob)
@@ -29,7 +31,7 @@ function newRecorder(stream) {
   return new MediaRecorder(stream, options)
 }
 
-export function recordCanvas(source) {
+export function recordCanvas(source, t = defaultT) {
   const size = Math.max(source.width, source.height)
   const scale = Math.min(1, 1440 / size)
   const canvas = document.createElement('canvas')
@@ -71,14 +73,14 @@ export function recordCanvas(source) {
       recorder.addEventListener('error', () => {
         stopDrawing()
         releaseTracks()
-        reject(new Error('录屏编码失败，请重新开始录制。'))
+        reject(new Error(t('error.recordEncodeFailed')))
       }, { once: true })
       recorder.addEventListener('stop', () => {
         stopDrawing()
         releaseTracks()
         const type = recorder.mimeType || chunks[0]?.type || 'video/webm'
         if (bytes) resolve(new Blob(chunks, { type }))
-        else reject(new Error('录制里没有可保存的画面。'))
+        else reject(new Error(t('error.recordEmpty')))
       }, { once: true })
     })
     recorder.start(500)

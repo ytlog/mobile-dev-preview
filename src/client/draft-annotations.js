@@ -1,3 +1,5 @@
+import { defaultT } from './locales.js'
+
 function editable(input) {
   return input.phase === 'plain' || input.phase === 'claimed'
 }
@@ -16,7 +18,7 @@ function removeQuote(card, summaryText) {
   return false
 }
 
-export function createDraftAnnotations(conversation) {
+export function createDraftAnnotations(conversation, t = defaultT) {
   const composers = new Map()
   const sessions = new Map()
 
@@ -69,11 +71,11 @@ export function createDraftAnnotations(conversation) {
       const link = sessions.get(sessionId)?.get(id)
       if (!link) return
       const composer = composerFor(sessionId)
-      if (!composer) throw new Error('请打开原会话的输入框后再移除标注。')
+      if (!composer) throw new Error(t('draft.removeNoComposer'))
       const input = composer.input()
-      if (!editable(input)) throw new Error('草稿正在提交，请稍后再移除标注。')
+      if (!editable(input)) throw new Error(t('draft.removeSubmitting'))
       if (input.draft.includes(link.quoteText)) {
-        if (!removeQuote(composer.card, link.summaryText)) throw new Error('暂时找不到这条标注引用，请稍后重试。')
+        if (!removeQuote(composer.card, link.summaryText)) throw new Error(t('draft.removeNotFound'))
       } else {
         reconcile(sessionId)
       }

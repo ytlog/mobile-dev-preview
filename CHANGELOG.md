@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.3
+
+- Combines preview and device control in one live view. Annotation still freezes the frame and pauses device input.
+- Includes the MIT License and third-party notices in the installation package.
+
 ## 0.1.0-alpha.2
 
 - Adds English and Simplified Chinese to the plugin interface.

@@ -33,7 +33,7 @@
 
 ### 1. 安装插件
 
-1. 打开 [Alpha 发布页](https://github.com/ytlog/mobile-dev-preview/releases/tag/v0.1.0-alpha.2)，在 **Assets** 中下载 [`dsh-mobile-dev-preview-0.1.0-alpha.2.tgz`](https://github.com/ytlog/mobile-dev-preview/releases/download/v0.1.0-alpha.2/dsh-mobile-dev-preview-0.1.0-alpha.2.tgz)，保留 `.tgz` 原文件。
+1. 打开 [Alpha 发布页](https://github.com/ytlog/mobile-dev-preview/releases/tag/v0.1.0-alpha.3)，在 **Assets** 中下载 [`dsh-mobile-dev-preview-0.1.0-alpha.3.tgz`](https://github.com/ytlog/mobile-dev-preview/releases/download/v0.1.0-alpha.3/dsh-mobile-dev-preview-0.1.0-alpha.3.tgz)，保留 `.tgz` 原文件。
 2. 在 DeepSeek Harness 桌面端打开 **插件 → 添加插件**。如有提示，选择 **安装第三方插件**。
 3. 选择本地文件或路径，选中下载的 `.tgz`，也可以粘贴它的绝对路径。按提示重启 Harness。
 

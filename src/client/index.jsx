@@ -1,12 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import {
-  Button, Input, Menu, StateDot, Tooltip, formatQuoteText,
-  IconChevronDownOutlineRegular, IconChevronLeftOutlineRegular, IconCopyOutlineRegular,
-  IconCursorOutlineRegular, IconDownloadOutlineRegular, IconEditOutlineRegular, IconEllipsisOutlineRegular,
-  IconLayersOutlineRegular,
-  IconRefreshOutlineRegular, IconScreenshotOutlineRegular, IconSettingsOutlineRegular,
-  IconTrashOutlineRegular, IconWarningOutlineRegular,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Input, Menu, StateDot, Tooltip, formatQuoteText } from '@deepseek-ai/dsh-client-ui-primitives'
 import { deviceCommand, shortcutKey } from '../device-commands.js'
 import { AnnotationPopup } from './annotation-popup.jsx'
 import { canRecordCanvas, canvasBlob, captureFilename, downloadBlob, recordCanvas } from './capture.js'
@@ -14,6 +7,10 @@ import { CaptureControls } from './capture-controls.jsx'
 import { DeviceFiles } from './device-files.jsx'
 import { createDraftAnnotations } from './draft-annotations.js'
 import { drawAnnotationOverlay, drawLayoutGrid, drawMarkers, pointOnFrame, unrotate } from './geometry.js'
+import {
+  ChevronDownIcon, ChevronLeftIcon, CopyIcon, CursorIcon, DownloadIcon, EditIcon, EllipsisIcon,
+  LayersIcon, RefreshIcon, SettingsIcon, TrashIcon, WarningIcon,
+} from './icons.jsx'
 import { hidUsage, inputQueue } from './input.js'
 import { androidLayout, hitLayout, layoutTitle, matchesFrozenFrame, parentElement } from './layout.js'
 import { PreviewGlyph } from './preview-glyph.jsx'
@@ -86,7 +83,7 @@ function DeviceButtons({ buttons, onPress, t = defaultT }) {
     {!!hardware.length && <Menu open={open} onClose={() => setOpen(false)}
       onSelect={key => { setOpen(false); onPress(key) }} portal autoFocus
       anchor={<Button size="sm" aria-haspopup="menu" aria-expanded={open}
-        icon={<IconEllipsisOutlineRegular size={15} />} onClick={() => setOpen(!open)}>{t('buttons.hardware')}</Button>}
+        icon={<EllipsisIcon size={15} />} onClick={() => setOpen(!open)}>{t('buttons.hardware')}</Button>}
       items={hardware.map(key => {
         const { code, hint } = deviceCommand(key)
         return { id: key, label: t('key.' + key), shortcut: { keys: [...modifiers, hint],
@@ -140,7 +137,7 @@ function DevicePicker({ devices, selected, choice, connectedId, disabled, markin
         {identity && <DeviceDetail {...identity} t={t} />}
         {activity && <DeviceState label={activity} state={activityState} />}
       </span>
-      <IconChevronDownOutlineRegular size={12} className="mdp-device-chevron" />
+      <ChevronDownIcon size={12} className="mdp-device-chevron" />
     </Button>} />
 }
 
@@ -884,8 +881,8 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
           setChoice(next.id)
           if (connected && connected.device.id !== next.id) void connect(next)
         }} />
-      <ToolButton label={t('toolbar.refresh')} icon={<IconRefreshOutlineRegular size={15} />} disabled={busy} onClick={() => refresh()} />
-      <ToolButton label={t('toolbar.setup')} icon={<IconSettingsOutlineRegular size={15} />} aria-expanded={setupOpen}
+      <ToolButton label={t('toolbar.refresh')} icon={<RefreshIcon size={15} />} disabled={busy} onClick={() => refresh()} />
+      <ToolButton label={t('toolbar.setup')} icon={<SettingsIcon size={15} />} aria-expanded={setupOpen}
         onClick={() => {
           setSetupOpen(!setupOpen)
           if (!setupOpen) { setSetupError(''); void checkEnvironment() }
@@ -896,25 +893,25 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     {(connected || marking) && <div className="mdp-actionbar">
       <div className="mdp-modes" role="group" aria-label={t('mode.group')}>
         <Button size="sm" aria-pressed={mode === 'preview'} aria-label={marking ? t('mode.backToPreview') : t('mode.preview')} disabled={!!pendingMark}
-          icon={marking ? <IconChevronLeftOutlineRegular size={14} /> : undefined}
+          icon={marking ? <ChevronLeftIcon size={14} /> : undefined}
           onClick={() => {
             if (marking) showLive()
             else { releaseInput(); setMode('preview') }
           }}>{t('mode.preview')}</Button>
-        <Button size="sm" icon={<IconCursorOutlineRegular size={14} />} aria-label={t('mode.controlAria')}
+        <Button size="sm" icon={<CursorIcon size={14} />} aria-label={t('mode.controlAria')}
           disabled={marking || !canControl} aria-pressed={mode === 'control'} onClick={() => {
             setMode('control')
             canvas.current?.focus()
           }}>{t('mode.control')}</Button>
-        <Button size="sm" icon={<IconEditOutlineRegular size={14} />} aria-label={t('mode.annotateAria')}
+        <Button size="sm" icon={<EditIcon size={14} />} aria-label={t('mode.annotateAria')}
           aria-pressed={marking} disabled={!ready} onClick={() => { if (!marking) freeze() }}>{t('mode.annotate')}</Button>
       </div>
       <div className="mdp-context-actions">
         {marking && (layoutLoading || !!layout.length) && <Button size="sm" className="mdp-grid-toggle"
-          icon={layoutLoading ? <StateDot state="ongoing" size={15} /> : <IconLayersOutlineRegular size={15} />}
+          icon={layoutLoading ? <StateDot state="ongoing" size={15} /> : <LayersIcon size={15} />}
           disabled={layoutLoading} aria-busy={layoutLoading} aria-pressed={showGrid}
           onClick={() => setShowGrid(!showGrid)}>{t('mode.layoutGrid')}</Button>}
-        {!marking && still && <ToolButton label={t('mode.refreshSnapshot')} icon={<IconRefreshOutlineRegular size={15} />} onClick={() => grab()} />}
+        {!marking && still && <ToolButton label={t('mode.refreshSnapshot')} icon={<RefreshIcon size={15} />} onClick={() => grab()} />}
         {!marking && connected && (ready || connected.files) && <CaptureControls key={connected.id}
           ready={ready} canRecord={ready && connected.mode !== 'snapshot' && canRecordCanvas(canvas.current)}
           canOpenCamera={connected.camera} openingCamera={cameraOpening === connected.id}
@@ -928,7 +925,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
         canvas.current?.focus({ preventScroll: true })
       }} />}
     {!!(error || inventory.errors.length) && <div className="mdp-feedback" role="alert">
-      <IconWarningOutlineRegular size={15} />
+      <WarningIcon size={15} />
       <span>{[error, ...inventory.errors].filter(Boolean).map(message => localizeMessage(message, t)).join('\n')}</span>
     </div>}
     {setupOpen && <SetupPanel report={environment} checking={setupChecking} error={setupError}
@@ -992,7 +989,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
                 <span className="mdp-layout-hint" title={layoutTitle(mark.element)}>
                   {layoutTitle(mark.element, true) || t('inspector.manualLabel')}
                 </span>
-                <ToolButton label={t('inspector.removeAria', { id: mark.id })} icon={<IconTrashOutlineRegular size={14} />}
+                <ToolButton label={t('inspector.removeAria', { id: mark.id })} icon={<TrashIcon size={14} />}
                   onClick={() => {
                     try { draftAnnotations.remove(sessionId, mark.attachmentId) }
                     catch (failure) { setError(failure.message) }
@@ -1001,15 +998,15 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
               {mark.note && <p className="mdp-annotation-note" title={mark.note}>{mark.note}</p>}
             </li>)}
           </ol> : !pendingMark && <div className="mdp-inspector-empty">
-            <IconEditOutlineRegular size={18} />
+            <EditIcon size={18} />
             <span>{t('inspector.empty')}</span>
           </div>}
         </div>
         <footer className="mdp-footer">
           {status && <p className="mdp-status" role="status">{status}</p>}
           <div className="mdp-footer-actions">
-            <ToolButton label={t('inspector.exportPng')} icon={<IconDownloadOutlineRegular size={15} />} onClick={() => exportAnnotations('export')} />
-            <ToolButton label={t('inspector.copyNotes')} icon={<IconCopyOutlineRegular size={15} />} onClick={() => exportAnnotations('copy')} />
+            <ToolButton label={t('inspector.exportPng')} icon={<DownloadIcon size={15} />} onClick={() => exportAnnotations('export')} />
+            <ToolButton label={t('inspector.copyNotes')} icon={<CopyIcon size={15} />} onClick={() => exportAnnotations('copy')} />
           </div>
         </footer>
       </aside>}

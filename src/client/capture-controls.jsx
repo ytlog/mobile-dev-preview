@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import {
-  Button, Menu, IconFolderOpenOutlineRegular, IconScreenshotOutlineRegular, IconStopFillRegular,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Menu } from '@deepseek-ai/dsh-client-ui-primitives'
+import { FolderOpenIcon, ScreenshotIcon, StopIcon } from './icons.jsx'
 import { defaultT } from './locales.js'
 
 function elapsedLabel(seconds) {
@@ -30,7 +29,7 @@ export function CaptureControls({
   if (hasFiles) {
     if (items.length) items.push({ id: 'files-separator', type: 'separator' })
     items.push({ id: 'files', label: filesOpen ? t('capture.closeFiles') : t('capture.files'),
-      icon: <IconFolderOpenOutlineRegular size={15} /> })
+      icon: <FolderOpenIcon size={15} /> })
   }
 
   return <>
@@ -38,10 +37,10 @@ export function CaptureControls({
       align="end" portal autoFocus
       items={items}
       anchor={<Button size="sm" aria-haspopup="menu" aria-expanded={open}
-        icon={<IconScreenshotOutlineRegular size={15} />} onClick={() => setOpen(!open)}>{t('capture.menu')}</Button>} />
+        icon={<ScreenshotIcon size={15} />} onClick={() => setOpen(!open)}>{t('capture.menu')}</Button>} />
     {recording && <Button size="sm" className="mdp-recording" aria-label={recording.saving ? undefined : t('capture.stopRecordingAria')}
       title={recording.saving ? undefined : t('capture.stopRecordingTitle')} disabled={recording.saving}
-      icon={<IconStopFillRegular size={13} />} onClick={onStop}>
+      icon={<StopIcon size={13} />} onClick={onStop}>
       {recording.saving ? t('capture.saving') : t('capture.recording', { elapsed: elapsedLabel(elapsed) })}
     </Button>}
   </>

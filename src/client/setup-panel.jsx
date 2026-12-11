@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
-import { Button, IconCloseOutlineRegular, StateDot } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, StateDot } from '@deepseek-ai/dsh-client-ui-primitives'
+import { CloseIcon } from './icons.jsx'
 import { defaultT, localizeMessage } from './locales.js'
 
 const LINKS = {
@@ -48,7 +49,7 @@ export function SetupPanel({ report, checking, installing, error, onCheck, onIns
       <h3>{t('setup.title')}</h3>
       <Button size="sm" variant="ghost" disabled={checking || !!job} onClick={onCheck}>{t('setup.recheck')}</Button>
       <Button size="sm" className="mdp-icon-button" aria-label={t('setup.close')}
-        icon={<IconCloseOutlineRegular size={14} />} onClick={onClose} />
+        icon={<CloseIcon size={14} />} onClick={onClose} />
     </div>
     <div className="mdp-setup-tabs" role="group" aria-label={t('setup.platformAria')}>
       <Button size="sm" aria-pressed={android} onClick={() => setKind('android')}>Android</Button>

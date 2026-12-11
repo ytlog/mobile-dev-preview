@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
-import { Button, IconCloseOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { CloseIcon } from './icons.jsx'
 import { notePosition } from './geometry.js'
 import { layoutTitle } from './layout.js'
 
@@ -49,7 +50,7 @@ export function AnnotationPopup({ mark, canvas, viewport, busy, error, onCancel,
       <span className="mdp-marker" aria-hidden="true">{mark.id}</span>
       <strong title={layoutTitle(mark.element)}>{layoutTitle(mark.element, true) || t('popup.defaultTitle')}</strong>
       <Button size="sm" className="mdp-icon-button" aria-label={t('popup.cancel')}
-        disabled={busy} icon={<IconCloseOutlineRegular size={14} />} onClick={onCancel} />
+        disabled={busy} icon={<CloseIcon size={14} />} onClick={onCancel} />
     </div>
     <textarea ref={input} className="mdp-note-popup-input" aria-label={t('popup.noteAria')}
       placeholder={t('popup.placeholder')} maxLength={1000} rows={2} value={note} readOnly={busy}

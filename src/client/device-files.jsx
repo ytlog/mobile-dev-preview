@@ -1,9 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import {
-  Button, IconBrowseOutlineRegular, IconChevronLeftOutlineRegular, IconCloseOutlineRegular, IconDownloadOutlineRegular,
-  IconFolderOpenOutlineRegular, IconRefreshOutlineRegular, StateDot,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, StateDot } from '@deepseek-ai/dsh-client-ui-primitives'
 import { downloadBlob } from './capture.js'
+import { ChevronLeftIcon, CloseIcon, DownloadIcon, FileIcon, FolderOpenIcon, RefreshIcon } from './icons.jsx'
 import { defaultT, displayFileRoot, localizeMessage } from './locales.js'
 
 function formatSize(bytes) {
@@ -71,12 +69,12 @@ export function DeviceFiles({ session, load, request, onClose, t = defaultT }) {
   return <section className="mdp-files" aria-label={t('files.aria')}>
     <header className="mdp-files-header">
       {path.length > 0 && <Button size="sm" className="mdp-icon-button" aria-label={t('files.up')}
-        disabled={busy} icon={<IconChevronLeftOutlineRegular size={15} />} onClick={() => navigate(path.slice(0, -1))} />}
+        disabled={busy} icon={<ChevronLeftIcon size={15} />} onClick={() => navigate(path.slice(0, -1))} />}
       <h3 title={heading}>{heading}</h3>
       <Button size="sm" className="mdp-icon-button" aria-label={t('files.refresh')} disabled={busy}
-        icon={<IconRefreshOutlineRegular size={15} />} onClick={() => navigate()} />
+        icon={<RefreshIcon size={15} />} onClick={() => navigate()} />
       <Button size="sm" className="mdp-icon-button" aria-label={t('files.close')}
-        icon={<IconCloseOutlineRegular size={15} />} onClick={onClose} />
+        icon={<CloseIcon size={15} />} onClick={onClose} />
     </header>
     {error && <p className="mdp-files-message" role="alert">{localizeMessage(error, t)}</p>}
     {busy && <p className="mdp-files-message" role="status">
@@ -87,18 +85,18 @@ export function DeviceFiles({ session, load, request, onClose, t = defaultT }) {
       {result.entries.map(entry => <li key={entry.name}>
         {entry.kind === 'folder' ? <Button size="sm" className="mdp-file-label" disabled={busy}
           onClick={() => navigate([...path, entry.name])}>
-          <IconFolderOpenOutlineRegular size={15} />
+          <FolderOpenIcon size={15} />
           <span className="mdp-file-name" title={entry.name}>{entry.name}</span>
         </Button> : <>
           <span className="mdp-file-label">
-            <IconBrowseOutlineRegular size={15} />
+            <FileIcon size={15} />
             <span className="mdp-file-name" title={entry.name}>{entry.name}</span>
           </span>
           <span className="mdp-file-size">{formatSize(entry.bytes)}</span>
           <Button size="sm" className="mdp-icon-button" aria-label={t('files.downloadAria', { name: entry.name })}
             disabled={busy || entry.bytes > session.files.maxBytes}
             title={entry.bytes > session.files.maxBytes ? t('files.tooLargeTitle', { limit: formatSize(session.files.maxBytes) }) : t('files.downloadTitle')}
-            icon={<IconDownloadOutlineRegular size={15} />} onClick={() => download(entry)} />
+            icon={<DownloadIcon size={15} />} onClick={() => download(entry)} />
         </>}
       </li>)}
     </ul> : <p className="mdp-files-message">{t('files.empty')}</p>)}

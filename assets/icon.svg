@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none">
+  <style>
+    :root {
+      --phone-top: #138482;
+      --phone-bottom: #315fbc;
+      --note-fill: #e0f5ed;
+      --note-stroke: #087964;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --phone-top: #76e4cf;
+        --phone-bottom: #78aaff;
+        --note-fill: #203b36;
+        --note-stroke: #75e5bc;
+      }
+    }
+  </style>
+  <defs>
+    <linearGradient id="phone" x1="5" y1="3" x2="16" y2="21" gradientUnits="userSpaceOnUse">
+      <stop style="stop-color: var(--phone-top)" />
+      <stop offset="1" style="stop-color: var(--phone-bottom)" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(2.6 3.6) scale(1.2)" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="url(#phone)">
+      <path d="M17 6.6v-1A2.6 2.6 0 0 0 14.4 3H7.2a2.6 2.6 0 0 0-2.6 2.6v12.8A2.6 2.6 0 0 0 7.2 21h7.2a2.6 2.6 0 0 0 2.6-2.6v-.9" />
+      <path d="M9 17.9h3.3" />
+    </g>
+    <g style="stroke: var(--note-stroke)">
+      <path d="M15 8.7h4.4a2.2 2.2 0 0 1 2.2 2.2v2.2a2.2 2.2 0 0 1-2.2 2.2h-2.8l-2.6 1.6.4-1.8a2.2 2.2 0 0 1-1.6-2.1v-2.1A2.2 2.2 0 0 1 15 8.7Z" style="fill: var(--note-fill)" />
+      <path d="M16 12h2.4" />
+    </g>
+  </g>
+</svg>

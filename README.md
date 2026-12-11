@@ -75,7 +75,7 @@ Verify that the numbered PNG and note reference appear in your composer draft, t
 
 Snap to Android UI controls or draw a region on iOS Simulator, attach the note and numbered screenshot to the draft, and remove linked annotations from either side.
 
-https://github.com/user-attachments/assets/c780dcae-7262-40bb-9717-3f7e3f84a2ef
+https://github.com/user-attachments/assets/b62e1a26-1f49-473c-b846-44be19f83ab2
 
 [Download video (MP4)](https://github.com/ytlog/mobile-dev-preview/blob/main/assets/videos/annotations.mp4?raw=true)
 
@@ -83,7 +83,7 @@ https://github.com/user-attachments/assets/c780dcae-7262-40bb-9717-3f7e3f84a2ef
 
 Tap directly on the Android preview and trigger Back, Mute, and Power shortcuts from the sidebar.
 
-https://github.com/user-attachments/assets/ac023b9c-23ae-4373-a737-81b7d1b1cadc
+https://github.com/user-attachments/assets/db61efd4-ac57-4aea-a773-53d3e682d55c
 
 [Download video (MP4)](https://github.com/ytlog/mobile-dev-preview/blob/main/assets/videos/device-controls.mp4?raw=true)
 
@@ -91,7 +91,7 @@ https://github.com/user-attachments/assets/ac023b9c-23ae-4373-a737-81b7d1b1cadc
 
 Save a screenshot, record a clip, and pull a photo from the device via **Capture → Device files**.
 
-https://github.com/user-attachments/assets/659df53e-99bf-4205-b9eb-faea0dd6713a
+https://github.com/user-attachments/assets/5f5cbfc2-01ea-4830-bf78-078bfcf95382
 
 [Download video (MP4)](https://github.com/ytlog/mobile-dev-preview/blob/main/assets/videos/capture-and-files.mp4?raw=true)
 

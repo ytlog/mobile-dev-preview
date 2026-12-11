@@ -75,7 +75,7 @@ npm pack dsh-mobile-dev-preview@alpha
 
 演示在 Android 上自动吸附控件、在 iOS 模拟器上手动框选，将备注和编号截图加入草稿，以及删除任意一侧时的同步移除效果。
 
-https://github.com/user-attachments/assets/c780dcae-7262-40bb-9717-3f7e3f84a2ef
+https://github.com/user-attachments/assets/b62e1a26-1f49-473c-b846-44be19f83ab2
 
 [下载演示视频（MP4）](https://github.com/ytlog/mobile-dev-preview/blob/main/assets/videos/annotations.mp4?raw=true)
 
@@ -83,7 +83,7 @@ https://github.com/user-attachments/assets/c780dcae-7262-40bb-9717-3f7e3f84a2ef
 
 演示在右侧栏中直接点按操作 Android 画面，并调用返回、静音、电源等硬件快捷键。
 
-https://github.com/user-attachments/assets/ac023b9c-23ae-4373-a737-81b7d1b1cadc
+https://github.com/user-attachments/assets/db61efd4-ac57-4aea-a773-53d3e682d55c
 
 [下载演示视频（MP4）](https://github.com/ytlog/mobile-dev-preview/blob/main/assets/videos/device-controls.mp4?raw=true)
 
@@ -91,7 +91,7 @@ https://github.com/user-attachments/assets/ac023b9c-23ae-4373-a737-81b7d1b1cadc
 
 演示保存截图、录制屏幕，以及拍照后通过 **采集 → 设备文件** 下载照片到电脑的完整流程。
 
-https://github.com/user-attachments/assets/659df53e-99bf-4205-b9eb-faea0dd6713a
+https://github.com/user-attachments/assets/5f5cbfc2-01ea-4830-bf78-078bfcf95382
 
 [下载演示视频（MP4）](https://github.com/ytlog/mobile-dev-preview/blob/main/assets/videos/capture-and-files.mp4?raw=true)
 

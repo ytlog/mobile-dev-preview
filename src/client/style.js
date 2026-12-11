@@ -176,7 +176,7 @@ button.mdp-composer-button {
   padding: 0 var(--mdp-inset) 9px;
 }
 
-.mdp-modes, .mdp-context-actions, .mdp-connect-actions, .mdp-footer-actions {
+.mdp-context-actions, .mdp-connect-actions, .mdp-footer-actions {
   display: flex;
   flex: none;
   gap: 3px;
@@ -288,29 +288,7 @@ button.mdp-composer-button {
 }
 .mdp-files-message[role=alert] { color: var(--dsw-alias-state-error-primary); }
 
-.mdp-modes {
-  padding: 2px;
-  background: var(--mdp-stage);
-  border: var(--dsh-hairline-width, .5px) solid var(--mdp-line);
-  border-radius: var(--dsw-radius-md);
-}
-
-.mdp-modes > button {
-  height: 27px;
-  gap: 3px;
-  padding-inline: 8px;
-  color: var(--dsw-alias-label-secondary);
-  border-radius: var(--dsw-radius-sm);
-  white-space: nowrap;
-}
-
-.mdp-modes > button[aria-pressed=true] {
-  color: var(--dsw-alias-label-primary);
-  background: var(--mdp-layer);
-  box-shadow: 0 0 0 var(--dsh-hairline-width, .5px) var(--mdp-line);
-}
-
-.mdp-context-actions > button { white-space: nowrap; }
+.mdp-annotation-toggle, .mdp-context-actions > button { white-space: nowrap; }
 
 .mdp-grid-toggle[aria-pressed=true] {
   color: var(--mdp-accent);
@@ -337,10 +315,6 @@ button.mdp-composer-button {
     grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(210px, 35%);
   }
   .mdp-workspace > .mdp-inspector { max-height: none; }
-}
-
-@container mdp-panel (max-width: 325px) {
-  .mdp-modes > button { padding-inline: 6px; }
 }
 
 .mdp-viewport, .mdp-inspector {
@@ -426,7 +400,7 @@ button.mdp-composer-button {
   pointer-events: none;
 }
 
-.mdp-surface[data-mode=mark] { cursor: crosshair; }
+.mdp-workspace[data-marking=true] .mdp-surface { cursor: crosshair; }
 .mdp-surface[data-interactive=true] { cursor: pointer; }
 .mdp-surface:focus-visible {
   outline: 1px solid var(--mdp-accent);

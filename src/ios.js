@@ -109,7 +109,7 @@ export async function startIphone(device, config, signal) {
           path = '/button'
           body = { name: iphoneButtons[input.key] }
         } else {
-          throw new Error('iPhone 操作模式支持实体键盘按键。')
+          throw new Error('iPhone 无法处理此输入。')
         }
         const response = await request(path, { method: 'POST', body: JSON.stringify(body),
           headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(2500) })

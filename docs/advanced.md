@@ -23,7 +23,7 @@ Return to the live preview before switching devices. Collapsing the preview or s
 
 ## Device shortcuts
 
-Open **Control → Hardware buttons** to see the keys available for the connected device. To use a keyboard shortcut, focus the phone image in Control mode and hold **Alt/Option + Shift** with one of these keys.
+Open **Hardware buttons** in the preview to see the keys available for the connected device. For keyboard shortcuts, focus the phone image and hold **Alt/Option + Shift** with one of these keys.
 
 | Key | Action | Connections |
 | --- | --- | --- |

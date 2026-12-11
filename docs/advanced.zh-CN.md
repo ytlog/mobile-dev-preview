@@ -23,7 +23,7 @@ dsh plugin --profile desktop add "/absolute/path/dsh-mobile-dev-preview-0.1.0-al
 
 ## 设备快捷键
 
-打开「操作 → 硬件按键」查看当前设备可用的按键。使用键盘时，先让手机画面在操作模式下获得焦点，再按 **Alt/Option + Shift** 加下表中的键。
+在预览中打开「硬件按键」查看当前设备可用的按键。使用快捷键时，先让手机画面获得焦点，再按 **Alt/Option + Shift** 加下表中的键。
 
 | 按键 | 操作 | 支持的连接 |
 | --- | --- | --- |

@@ -8,7 +8,7 @@ import { DeviceFiles } from './device-files.jsx'
 import { createDraftAnnotations } from './draft-annotations.js'
 import { drawAnnotationOverlay, drawLayoutGrid, drawMarkers, pointOnFrame, unrotate } from './geometry.js'
 import {
-  ChevronDownIcon, ChevronLeftIcon, CopyIcon, CursorIcon, DownloadIcon, EditIcon, EllipsisIcon,
+  ChevronDownIcon, ChevronLeftIcon, CopyIcon, DownloadIcon, EditIcon, EllipsisIcon,
   LayersIcon, RefreshIcon, SettingsIcon, TrashIcon, WarningIcon,
 } from './icons.jsx'
 import { hidUsage, inputQueue } from './input.js'
@@ -194,7 +194,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   const [inventory, setInventory] = useState({ devices: [], errors: [], tools: {} })
   const [choice, setChoice] = useState('')
   const [connected, setConnected] = useState(null)
-  const [mode, setMode] = useState('preview')
+  const [marking, setMarking] = useState(false)
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
@@ -237,6 +237,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   const geometry = useRef({ rotation: 0 })
   const format = useRef({})
   const pointer = useRef(null)
+  const screenClicked = useRef(false)
   const keys = useRef(new Map())
   const heldShortcuts = useRef(new Set())
   const tentative = useRef(null)
@@ -369,6 +370,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     const queue = operation.current?.queue
     if (pointer.current) queue?.push({ ...pointer.current.input, phase: 'up' })
     pointer.current = null
+    screenClicked.current = false
     if (keys.current.size) queue?.push({ kind: 'hid', usages: [] })
     keys.current.clear()
     heldShortcuts.current.clear()
@@ -513,7 +515,6 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       await released
       if (operation.current !== current) return
       setText('')
-      if (!draftActive.current) setMode('preview')
       format.current = {}
       geometry.current = { rotation: 0 }
       const info = await post('/sessions', { deviceId: device.id, snapshot, replace }, { signal: abort.signal }, tRef.current)
@@ -618,7 +619,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     setLayout([])
     setHovered(null)
     setLayoutStatus('')
-    setMode('mark')
+    setMarking(true)
     notice('')
     if (connected.layout) void readLayout(connected, image)
   }
@@ -636,7 +637,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     setLayoutLoading(false)
     setHovered(null)
     setLayoutStatus('')
-    setMode('preview')
+    setMarking(false)
     setReady(!!connected && !!live)
     if (connected && live && canvas.current) drawMarkers(canvas.current, live, [])
     if (connected && SNAPSHOT_MODES.has(connected.mode)) void grab()
@@ -683,7 +684,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     if (!ready || event.button !== 0) return
     const queue = operation.current?.queue
     if (marking && (pendingMark || tentative.current)) return
-    if (!marking && (!canTouch || !queue || !geometry.current.valid || pointer.current)) return
+    if (!marking && (!canControl || !queue || !geometry.current.valid || pointer.current)) return
     const rect = canvas.current.getBoundingClientRect()
     const point = currentPoint(event, false, rect)
     if (!point) return
@@ -696,6 +697,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       tentative.current = { id: event.pointerId, start: point, end: point,
         x: event.clientX, y: event.clientY, dragging: false, element }
     } else {
+      screenClicked.current = true
       const input = touch(point, 'down')
       pointer.current = { id: event.pointerId, input }
       queue.push(input)
@@ -729,7 +731,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   }
 
   function up(event, cancelled = false) {
-    if (mode === 'mark' && tentative.current?.id === event.pointerId) {
+    if (marking && tentative.current?.id === event.pointerId) {
       const mark = tentative.current
       tentative.current = null
       if (cancelled) {
@@ -754,21 +756,21 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   }
 
   useLayoutEffect(() => {
-    if (mode === 'mark' && layout.length && frozen.current) {
+    if (marking && layout.length && frozen.current) {
       drawLayoutGrid(gridCanvas.current, frozen.current, layout, getComputedStyle(canvas.current).color)
     }
-  }, [mode, layout])
+  }, [marking, layout])
 
   useLayoutEffect(() => {
-    if (mode === 'mark') drawSelection()
+    if (marking) drawSelection()
     return () => {
       cancelAnimationFrame(annotationFrame.current)
       annotationFrame.current = 0
     }
-  }, [marks, mode, hovered, activeMark, pendingMark])
+  }, [marks, marking, hovered, activeMark, pendingMark])
 
   useEffect(() => {
-    if (!tab.visible || !REFRESHING_SNAPSHOTS.has(connected?.mode) || mode === 'mark') return
+    if (!tab.visible || !REFRESHING_SNAPSHOTS.has(connected?.mode) || marking) return
     let running = true
     let timer
     async function tick() {
@@ -777,10 +779,13 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     }
     timer = setTimeout(tick, 800)
     return () => { running = false; clearTimeout(timer) }
-  }, [tab.visible, connected?.id, mode])
+  }, [tab.visible, connected?.id, marking])
 
   function keyboard(event, pressed) {
-    if (mode !== 'control' || !ready || !connected || event.nativeEvent.isComposing) return
+    if (!canControl || event.nativeEvent.isComposing) return
+    // Keep keyboard navigation available when the canvas is reached by Tab or Shift+Tab.
+    if (event.key === 'Tab' && (event.shiftKey || !screenClicked.current) &&
+        (pressed || !keys.current.has(event.code))) return
     const queue = operation.current?.queue
     const shortcut = shortcutKey(event, connected.buttons || [])
     if (shortcut || heldShortcuts.current.has(event.code)) {
@@ -867,9 +872,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
 
   const selected = inventory.devices.find(device => device.id === choice)
   const still = SNAPSHOT_MODES.has(connected?.mode)
-  const canControl = ready && !!connected && (!still || connected.mode === 'wda')
-  const marking = mode === 'mark'
-  const canTouch = canControl && !marking
+  const canControl = !marking && ready && !!connected && (!still || connected.mode === 'wda')
   const pending = busy || (!!connected && !ready)
   const activity = marking ? t('activity.frozen') : pending ? t('activity.connecting') : connected && ready ? (still ? t('activity.snapshot') : t('activity.live')) : ''
   const activityState = marking ? 'idle' : pending ? 'ongoing' : still ? 'idle' : activity ? 'done' : undefined
@@ -895,21 +898,10 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
         onClick={async () => { await stop(); notice(t('toolbar.disconnectedNotice')) }}>{t('toolbar.disconnect')}</Button>}
     </div>
     {(connected || marking) && <div className="mdp-actionbar">
-      <div className="mdp-modes" role="group" aria-label={t('mode.group')}>
-        <Button size="sm" aria-pressed={mode === 'preview'} aria-label={marking ? t('mode.backToPreview') : t('mode.preview')} disabled={!!pendingMark}
-          icon={marking ? <ChevronLeftIcon size={14} /> : undefined}
-          onClick={() => {
-            if (marking) showLive()
-            else { releaseInput(); setMode('preview') }
-          }}>{t('mode.preview')}</Button>
-        <Button size="sm" icon={<CursorIcon size={14} />} aria-label={t('mode.controlAria')}
-          disabled={marking || !canControl} aria-pressed={mode === 'control'} onClick={() => {
-            setMode('control')
-            canvas.current?.focus()
-          }}>{t('mode.control')}</Button>
-        <Button size="sm" icon={<EditIcon size={14} />} aria-label={t('mode.annotateAria')}
-          aria-pressed={marking} disabled={!ready} onClick={() => { if (!marking) freeze() }}>{t('mode.annotate')}</Button>
-      </div>
+      <Button size="sm" className="mdp-annotation-toggle" disabled={marking ? !!pendingMark : !ready}
+        icon={marking ? <ChevronLeftIcon size={14} /> : <EditIcon size={14} />}
+        aria-label={t(marking ? 'mode.backToPreview' : 'mode.annotateAria')}
+        onClick={marking ? showLive : freeze}>{t(marking ? 'mode.backToPreview' : 'mode.annotate')}</Button>
       <div className="mdp-context-actions">
         {marking && (layoutLoading || !!layout.length) && <Button size="sm" className="mdp-grid-toggle"
           icon={layoutLoading ? <StateDot state="ongoing" size={15} /> : <LayersIcon size={15} />}
@@ -923,7 +915,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
           recording={recording} onAction={capture} onStop={finishRecording} />}
       </div>
     </div>}
-    {mode === 'control' && !!connected?.buttons?.length &&
+    {canControl && !!connected.buttons?.length &&
       <DeviceButtons key={'buttons:' + connected.id} buttons={connected.buttons} t={t} onPress={key => {
         operation.current?.queue?.push({ kind: 'key', key })
         canvas.current?.focus({ preventScroll: true })
@@ -956,9 +948,9 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
             </div> : <span>{t('stage.emptyHint')}</span>}
           </div>}
           <div className="mdp-frame" hidden={!ready}>
-            <canvas ref={canvas} className="mdp-surface" data-mode={mode} data-interactive={canTouch}
+            <canvas ref={canvas} className="mdp-surface" data-interactive={canControl}
               tabIndex={0} aria-label={t('stage.surfaceAria')} onPointerDown={down} onPointerMove={move}
-              aria-description={canTouch ? t('stage.surfaceInteractive') : undefined}
+              aria-description={canControl ? t('stage.surfaceInteractive') : undefined}
               onPointerLeave={() => { if (marking) setHovered(null) }}
               onPointerUp={event => up(event)} onPointerCancel={event => up(event, true)}
               onLostPointerCapture={event => up(event, true)} onKeyDown={event => keyboard(event, true)}
@@ -1018,7 +1010,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
         </footer>
       </aside>}
     </div>
-    {mode === 'control' && connected?.mode === 'scrcpy' && <form className="mdp-textbar" onSubmit={event => {
+    {canControl && connected.mode === 'scrcpy' && <form className="mdp-textbar" onSubmit={event => {
       event.preventDefault()
       if (!text) return
       operation.current?.queue?.push({ kind: 'text', text })

@@ -33,19 +33,9 @@
 
 ### 1. 安装插件
 
-从 npm 下载 Alpha 测试版的 `.tgz` 安装包：
-
-```sh
-npm pack dsh-mobile-dev-preview@alpha
-```
-
-有仓库访问权限的用户也可以下载 GitHub Actions 构建产物，或从源码自行打包。 [打包说明](docs/releasing.md#生成候选安装包)
-
-然后在 DeepSeek Harness 中加载安装包：
-
-1. 打开 **插件 → 添加插件**。
-2. 若出现安装方式选择，点击 **安装第三方插件**。
-3. 输入下载的 `.tgz` 文件的绝对路径，按提示重启 Harness 即可生效。
+1. 打开 [Alpha 发布页](https://github.com/ytlog/mobile-dev-preview/releases/tag/v0.1.0-alpha.1)，在 **Assets** 中下载 [`dsh-mobile-dev-preview-0.1.0-alpha.1.tgz`](https://github.com/ytlog/mobile-dev-preview/releases/download/v0.1.0-alpha.1/dsh-mobile-dev-preview-0.1.0-alpha.1.tgz)，保留 `.tgz` 原文件。
+2. 在 DeepSeek Harness 桌面端打开 **插件 → 添加插件**。如有提示，选择 **安装第三方插件**。
+3. 选择本地文件或路径，选中下载的 `.tgz`，也可以粘贴它的绝对路径。按提示重启 Harness。
 
 习惯用终端安装？请查看[命令行安装说明](docs/advanced.zh-CN.md#命令行安装)。
 

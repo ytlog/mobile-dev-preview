@@ -19,6 +19,10 @@ dsh plugin --profile web add "/absolute/path/to/dist/release/dsh-mobile-dev-prev
 
 桌面验收时，在测试环境的「插件」页面安装同一产物。确认插件卡片能显示图标和当前语言的介绍，再检查设备连接、预览操作以及标注和草稿的双向删除。原生设备的兼容性以真机验收为准。
 
+## 发布到 GitHub Releases
+
+用对应的 Git 标签创建预发布，将验收通过的 `.tgz` 和配套的 `.sha256` 一起上传到 Assets。发布后验证两个附件可下载，并更新中英文 README 的下载链接。 [Alpha 发布页](https://github.com/ytlog/mobile-dev-preview/releases/tag/v0.1.0-alpha.1)
+
 ## 发布到 npm
 
 用已开启双重验证的维护者账号登录，确认账号后把验收通过的安装包发布到 `alpha` 标签。按 npm 的提示完成发布授权。
@@ -31,8 +35,6 @@ npm view dsh-mobile-dev-preview dist-tags --json
 ```
 
 验收时确认 `alpha` 指向本次版本，再运行 `npm pack dsh-mobile-dev-preview@alpha` 下载发布包。稳定版使用 `latest` 标签。 [npm 分发标签文档](https://docs.npmjs.com/adding-dist-tags-to-packages/)
-
-如果同时需要 GitHub Release，可用对应的 Git 标签（例如 `v0.1.0-alpha.1`）建立预发布，并附上同一份 `.tgz` 和 `.sha256`。
 
 ## 插件市场
 

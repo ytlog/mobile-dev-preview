@@ -29,7 +29,7 @@ No more taking screenshots on your phone, transferring files to your computer, o
 
 ## Quick start
 
-> **Requirements:** DeepSeek Harness `0.2.3-alpha.4` or a compatible later `0.2.x` release.
+> **Requirements** — Once DeepSeek Harness `0.2.3` is released as a stable version, use it or a compatible later `0.2.x` stable release.
 
 ### 1. Install the plugin
 
